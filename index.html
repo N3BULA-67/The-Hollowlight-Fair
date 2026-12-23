@@ -529,7 +529,15 @@ let mode='title',t=0,clock=0,yaw=0,pitch=-.05,turns=0,powered=0,warm=true,speed=
 const pos=new T.Vector3(0,1.7,15.8),keys={};
 let open=false,dim=false,visited=false,found=0,cool=0,sayTimer=0,ch=0,inTent=false,hasTnt=false,hasLighter=false,blown=false,fuse=0,shake=0,zipped=false,lift=0,zipT=0,perched=false,ruin=false,dogSaved=false,saveT=0,chute=false,canSprint=false,across=false,chasing=false,rockZ=0,chuteT=0,fallT=0,veil=0,air=0,jumped=false,check=[0,0],barkT=0,rumbleT=0,beatT=0,beat=0;
 const tell=(text,sec=6)=>{say(text);sayTimer=sec};
-const walkable=(x,z)=>{if(chute)return Math.abs(x-CH)<3.2&&z<3&&z>-186;if(ruin)return Math.hypot(x-RUIN,z)<13&&Math.hypot(x-RUIN,z+5)>1.5;if(inTent){if(!zipped)return Math.hypot(x-MOON,z)<16&&Math.hypot(x-MOON+9,z+3)>.5;
+// solid props in the fairground: bench, lamp posts, ticket booths, breaker box, mirrors, gate posts, Mirror House wall
+const post=(px,pz,r)=>(x,z)=>Math.hypot(x-px,z-pz)<r;
+const solids=[(x,z)=>Math.abs(x)<1.5&&z>16.35&&z<17.7,(x,z)=>Math.abs(x+11)<.75&&Math.abs(z+2)<.95,(x,z)=>z<-53.3&&z>-55&&Math.abs(x)>1.3&&Math.abs(x)<6.4,
+  ...[0,1,2,3,4,5,6,7].map(i=>{const a=i/8*Math.PI*2+.39;return post(Math.sin(a)*14,Math.cos(a)*14,.6)}),
+  ...[[13,9,-2.2],[-13,11,2.3],[12,-12,-.8]].map(([bx,bz,ry])=>(x,z)=>{const dx=x-bx,dz=z-bz,lx=dx*Math.cos(ry)-dz*Math.sin(ry),lz=dx*Math.sin(ry)+dz*Math.cos(ry);return Math.abs(lx)<1.35&&lz>-1.15&&lz<1.4}),
+  post(-5,-46,.85),post(5,-46,.85),post(0,-43,.85),post(-3,-22.8,.65),post(3,-22.8,.65)];
+// if an old save left you inside one, you can still walk out of it
+const bumps=(x,z)=>solids.some(f=>f(x,z)&&!f(pos.x,pos.z));
+const walkable=(x,z)=>{if(!chute&&!ruin&&!inTent&&!dim&&bumps(x,z))return false;if(chute)return Math.abs(x-CH)<3.2&&z<3&&z>-186;if(ruin)return Math.hypot(x-RUIN,z)<13&&Math.hypot(x-RUIN,z+5)>1.5;if(inTent){if(!zipped)return Math.hypot(x-MOON,z)<16&&Math.hypot(x-MOON+9,z+3)>.5;
   return Math.abs(x-ROOM)<13&&z<12.2&&((z>-12.4)||(blown&&Math.abs(x-ROOM)<2.5))}if(dim)return Math.hypot(x-DIM,z)<13;const d=Math.hypot(x,z);
   return(d>=7&&d<=22&&Math.hypot(x-17.5,z+3)>1.8)||(open&&((Math.abs(x)<2.3&&z<-19&&z>-41)||Math.hypot(x,z+46)<10))};
 const count=a=>a.filter(c=>c.got).length;
