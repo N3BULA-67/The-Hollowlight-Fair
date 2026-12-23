@@ -10,7 +10,7 @@ Serve the folder, then open http://localhost:8000
 Opening index.html directly from disk will not load the textures. An internet connection is needed for three.js and fonts.
 
 ## Controls
-WASD move · Arrow keys or drag look · Space jump · E interact · M volume · T report · Esc leave
+WASD move · Arrow keys or drag look · Space jump · E interact · Q sprint (learned during the story) · M volume · T report · Esc leave
 
 ## Notes
 - Progress is saved in the browser.

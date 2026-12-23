@@ -22,6 +22,8 @@ h1{font:400 clamp(30px,8vw,62px)/1.1 Limelight,serif;color:#ffcf7a;text-shadow:0
 #ticket p{font:600 30px/1.15 Caveat,cursive;margin:14px 0}
 #stick{position:fixed;left:18px;bottom:18px;width:64px;height:64px;display:none;grid-template:repeat(2,32px)/repeat(3,32px);gap:2px}
 #stick button{padding:0;width:32px;height:32px;user-select:none;touch-action:none}
+#learn{top:24%;text-align:center;pointer-events:none;text-shadow:0 3px 12px #000}
+#learn small{display:block;letter-spacing:.3em;color:#7ffcff}#learn b{display:block;font:400 52px/1.1 Limelight,serif;color:#ffcf7a}#learn span{font-size:22px}
 [hidden]{display:none!important}
 #jump,#volbtn,#leave{display:none!important}
 @media (pointer:fine){#use{background:none;border:0;pointer-events:none;text-shadow:0 2px 8px #000}}
@@ -47,7 +49,7 @@ h1{font:400 clamp(30px,8vw,62px)/1.1 Limelight,serif;color:#ffcf7a;text-shadow:0
 <div class="o screen" id="end" hidden>
   <h1>Welcome back.</h1>
   <p id="endtext" style="max-width:440px"></p>
-  <p style="opacity:.7">End of chapter one</p>
+  <p style="opacity:.7">End of chapter two</p>
   <button onclick="location.reload()">Wake up again</button>
 </div>
 <div class="o screen" id="quit" role="dialog" aria-modal="true" aria-labelledby="quitq" style="z-index:5" hidden>
@@ -71,11 +73,24 @@ h1{font:400 clamp(30px,8vw,62px)/1.1 Limelight,serif;color:#ffcf7a;text-shadow:0
   <p id="repstatus" role="status" style="max-width:440px;color:#7ffcff;min-height:1.4em;margin:4px 0"></p>
   <div><button id="repsend">Send</button> <button id="repclose">Close</button></div>
 </div>
+<div class="o screen" id="qte" role="dialog" aria-label="Free the dog" style="background:#05060daa;z-index:2;cursor:pointer;user-select:none;touch-action:manipulation" hidden>
+  <h2 style="margin:0 0 6px">Lift the beam!</h2>
+  <p style="margin:0 0 14px">Left click when the line is in the green. Land 10 in a row.</p>
+  <div style="position:relative;width:min(440px,84vw);height:34px;background:#171a2e;border:2px solid #ffcf7a;border-radius:8px;overflow:hidden">
+    <div id="qzone" style="position:absolute;top:0;bottom:0;background:#2fbf62"></div>
+    <div id="qline" style="position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff"></div>
+  </div>
+  <p id="qcount" style="font-size:30px;margin:12px 0 4px">0 / 10</p>
+  <p id="qmsg" role="status" style="margin:0;min-height:1.5em;color:#7ffcff"></p>
+  <p style="font-size:13px;opacity:.7">Press Esc to step back</p>
+</div>
+<div id="fade" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none"></div>
+<div id="learn" class="o" hidden><small>NEW MOVE</small><b>SPRINT</b><span id="learnkey">Hold Q</span></div>
 <div class="o" id="top"><div id="goal"></div><div id="guide"></div></div>
 <div class="o" id="say" aria-live="polite"></div>
 <div class="o" id="acts"><button id="use" hidden></button></div>
 <div id="stick">
-  <span></span><button data-k="w" aria-label="Forward">▲</button><span></span>
+  <button data-k="q" id="tq" aria-label="Sprint" hidden>»</button><button data-k="w" aria-label="Forward" style="grid-column:2;grid-row:1">▲</button><button id="tj" aria-label="Jump" style="grid-column:3;grid-row:1" hidden>⤒</button>
   <button data-k="a" aria-label="Left">◀</button><button data-k="s" aria-label="Back">▼</button><button data-k="d" aria-label="Right">▶</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -96,7 +111,7 @@ const cam=new T.PerspectiveCamera(70,1,.1,300); cam.rotation.order='YXZ';
 let composer,bloom;
 function size(){R.setSize(innerWidth,innerHeight);if(composer){composer.setSize(innerWidth,innerHeight)}cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
 addEventListener('resize',size); size();
-scene.add(new T.HemisphereLight(0x39456e,0x100c10,.22));
+const hemi=new T.HemisphereLight(0x39456e,0x100c10,.22);scene.add(hemi);
 const moon=new T.DirectionalLight(0x8899ff,.25); moon.position.set(-18,30,12); scene.add(moon);moon.intensity=.28;
 moon.castShadow=true;moon.shadow.mapSize.set(2048,2048);moon.shadow.bias=-.0005;
 Object.assign(moon.shadow.camera,{left:-28,right:28,top:28,bottom:-28,far:90});
@@ -120,7 +135,7 @@ const box=(w,h,d)=>new T.BoxGeometry(w,h,d), cyl=(a,b,h,n=24)=>new T.CylinderGeo
 
 const wet=tex(512,512,(g,w)=>{g.fillStyle='#999';g.fillRect(0,0,w,w);
   for(let i=0;i<45;i++){const x=40+Math.random()*430,y=40+Math.random()*430,r=12+Math.random()*38,f=g.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,'#000');f.addColorStop(.7,'#111');f.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=f;g.fillRect(x-r,y-r,r*2,r*2)}},5,5);
-const ground=mesh(new T.CircleGeometry(60,96),new T.MeshStandardMaterial({map:photo('brick_diffuse',30,30),bumpMap:photo('brick_bump',30,30),bumpScale:.05,roughnessMap:wet,color:0x8a817c,roughness:.9,metalness:.15,envMapIntensity:.45}));
+const ground=mesh(new T.CircleGeometry(95,128),new T.MeshStandardMaterial({map:photo('brick_diffuse',48,48),bumpMap:photo('brick_bump',48,48),bumpScale:.05,roughnessMap:wet,color:0x8a817c,roughness:.9,metalness:.15,envMapIntensity:.45}));
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;
 
 // bench where you wake
@@ -175,7 +190,32 @@ for(let i=0;i<8;i++){const a=i/8*Math.PI*2,g=new T.Group();g.position.set(Math.s
   blob(h,saddle,-.02,1.76,0,.27,.09,.265);mesh(new T.TorusGeometry(.27,.025,8,24),brass,0,1.52,0,h).rotation.y=Math.PI/2;
   const l=new T.PointLight(0xffc98a,0,6);l.position.set(0,3.6,0);g.add(l);
   horses.push({h,m,l,a})}
-// ticket booths, iron fence, bare trees and the moon
+// doors: hinged wooden leaves and cloth tent flaps that open as you come close
+const doorWood=surface('hardwood2',1,1.4,{color:0x8a5a3c,roughness:.7}),doorTrim=surface('hardwood2',.6,1,{color:0x5a3826}),doorList=[],flaps=[];
+const worldPos=new T.Vector3();
+function makeDoor(parent,x,z,w,h,ry=0){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=ry;parent.add(g);
+  for(const sx of[-1,1])mesh(box(.22,h+.2,.34),doorTrim,sx*(w/2+.11),(h+.2)/2,0,g);
+  mesh(box(w+.6,.26,.4),doorTrim,0,h+.25,0,g);mesh(box(w+.4,.08,.5),doorTrim,0,.04,0,g);
+  const leaves=[-1,1].map(sx=>{const pivot=new T.Group();pivot.position.set(sx*w/2,0,0);g.add(pivot);const cx=-sx*w/4;
+    mesh(box(w/2-.02,h,.1),doorWood,cx,h/2+.06,0,pivot);
+    for(const f of[-1,1]){for(const [y,ph] of[[.27,.3],[.7,.4]]){mesh(box(w/2-.34,h*ph,.04),doorTrim,cx,h*y,f*.06,pivot);mesh(box(w/2-.5,h*ph-.18,.04),doorWood,cx,h*y,f*.08,pivot)}
+      mesh(ball(.07),brass,-sx*(w/2-.16),h*.47,f*.13,pivot)}
+    for(const y of[.18,.82])mesh(cyl(.035,.035,.24,8),brass,0,h*y,.07,pivot);
+    return{pivot,sx}});
+  const d={g,leaves,a:0,want:()=>0};doorList.push(d);return d}
+function makeFlaps(parent){const cloth=new T.MeshStandardMaterial({map:stripes,roughness:.95,side:T.DoubleSide,color:0xb8a090});
+  for(const sx of[-1,1]){const geo=new T.PlaneGeometry(1.5,3.3,24,16),p=geo.attributes.position;
+    for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(p.getX(i)*13)*.09*(1.3-(p.getY(i)+1.65)/3.3));
+    geo.computeVertexNormals();geo.translate(-sx*.75,0,0);
+    const flap=mesh(geo,cloth,sx*1.48,1.68,.06,parent);flaps.push({flap,g:parent,sx,a:0})}
+  mesh(cyl(.05,.05,3.3,8),brass,0,3.34,.06,parent).rotation.z=Math.PI/2}
+function moveDoors(dt){
+  for(const d of doorList){d.a+=(d.want()-d.a)*Math.min(1,dt*2.5);for(const l of d.leaves)l.pivot.rotation.y=l.sx*d.a}
+  for(const f of flaps){f.g.getWorldPosition(worldPos);const near=mode!=='title'&&Math.hypot(pos.x-worldPos.x,pos.z-worldPos.z)<6?1:0;
+    f.a+=(near-f.a)*Math.min(1,dt*2.5);f.flap.scale.x=1-f.a*.68;f.flap.rotation.z=f.sx*f.a*.07}}
+const within=(x,z,r)=>Math.hypot(pos.x-x,pos.z-z)<r;
+
+// ticket booths, iron fence, bare trees and the inTent
 const rust=mat(0x2a2428);rust.metalness=.7;
 for(let i=0;i<120;i++){const a=i/120*6.283,x=Math.sin(a)*23,z=Math.cos(a)*23;if(z<0&&Math.abs(x)<3)continue;mesh(cyl(.035,.035,1.8,6),rust,x,.9,z);mesh(new T.ConeGeometry(.08,.22,6),rust,x,1.9,z);
   mesh(box(1.21,.06,.05),rust,Math.sin(a+.026)*23,1.45,Math.cos(a+.026)*23).rotation.y=a+.026}
@@ -220,15 +260,20 @@ arms[1].sh.rotation.x=-.45;arms[1].el.rotation.x=-1.1;
 const paper=mesh(box(.3,.015,.17),mat(0xe9ddbc,0xe9ddbc,.4),0,-.43,.07,arms[1].el);paper.rotation.x=1.55;
 let stride=0,swing=0;const last2=new T.Vector3();
 function animateBot(dt){bot.getWorldPosition(tmp);const moved=Math.hypot(tmp.x-last2.x,tmp.z-last2.z);last2.copy(tmp);
-  const walking=(mode==='approach'||mode==='repair'||mode==='lit'||mode==='explore')&&moved>.005&&moved<1;
+  const walking=(mode==='approach'||mode==='repair'||mode==='lit'||mode==='explore'||['climb','perch','zip','qte'].includes(mode))&&moved>.005&&moved<1;
   swing+=((walking?1:0)-swing)*Math.min(1,dt*6);if(walking)stride+=moved*5;
   const w=Math.sin(stride)*swing;
-  legs.forEach((l,i)=>{const d=i?-w:w;l.hip.rotation.x=d*.55;l.knee.rotation.x=Math.max(0,-d)*.7});
+  const riding=bot.parent===horses[4].h;
+  legs.forEach((l,i)=>{const d=i?-w:w;
+    l.hip.rotation.x=riding?-1.25:d*.55;l.hip.rotation.z=riding?(i?.55:-.55):0;l.knee.rotation.x=riding?1.35:Math.max(0,-d)*.7;l.knee.rotation.z=riding?(i?-.45:.45):0});
+  head.rotation.y=riding?-1.25:['repair','lit','explore'].includes(mode)?headTurn:0;
+  if(riding){for(const a of arms){a.sh.rotation.x=-1.05;a.el.rotation.x=-.45}paper.visible=false;return}
   arms[0].sh.rotation.x=-w*.5;arms[0].el.rotation.x=-.2;
   const offering=mode==='ride'||mode==='approach'||mode==='ticket';
   arms[1].sh.rotation.x=offering?-.45:w*.5;arms[1].el.rotation.x=offering?-1.1:-.2;paper.visible=offering}
 const botLight=new T.PointLight(0x7ffcff,.6,4);botLight.position.set(0,1.6,.8);bot.add(botLight);
-spin.add(bot); bot.position.set(0,.4,-5.2); bot.rotation.y=Math.PI;
+// he starts in the saddle, just behind the pole, and rides round to meet you
+horses[4].h.add(bot); bot.position.set(-.34,1.17,0); bot.rotation.y=Math.PI/2;
 
 // breaker box
 const breaker=new T.Group();breaker.position.set(-11,0,-2);breaker.rotation.y=Math.PI/2;scene.add(breaker);
@@ -254,13 +299,14 @@ for(let y=3;y<14;y+=2.5){const r=mesh(new T.TorusGeometry(1.6,.12,8,40),neon(0x9
 
 const stars=[];for(let i=0;i<600;i++){const a=Math.random()*6.283,h=Math.random()*80+15;stars.push(Math.sin(a)*140,h,Math.cos(a)*140)}
 const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(stars,3));
-scene.add(new T.Points(sg,new T.PointsMaterial({color:0x8899bb,size:.5,fog:false})));
+const nightStars=new T.Points(sg,new T.PointsMaterial({color:0x8899bb,size:.5,fog:false}));scene.add(nightStars);
 
 // chapter two: gate, Mirror House, another sky, memories
 const DIM=400,glow=(c,i)=>mat(0x111118,c,i);
 const gate=new T.Group();gate.position.set(0,0,-22.8);scene.add(gate);
-for(let x=-2.6;x<=2.61;x+=.4)mesh(cyl(.05,.05,3.2,8),rust,x,1.6,0,gate);
-for(const y of[.4,2.9])mesh(box(5.4,.1,.1),rust,0,y,0,gate);
+const gateLeaves=[-1,1].map(sx=>{const p=new T.Group();p.position.x=sx*2.7;gate.add(p);
+  for(let i=0;i<7;i++){const x=-sx*(.15+i*.4),h=2.9+i*.09;mesh(cyl(.045,.045,h,8),rust,x,h/2,0,p);mesh(new T.ConeGeometry(.09,.26,8),brass,x,h+.13,0,p)}
+  for(const y of[.4,2.3])mesh(box(2.7,.09,.09),rust,-sx*1.35,y,0,p);return{p,sx}});
 for(const x of[-3,3]){mesh(box(.5,4,.5),surface('brick',.3,2,{color:0x8a7a74}),x,2,-22.8);mesh(ball(.25),glow(0x99ff99,.8),x,4.2,-22.8)}
 for(let z=-27;z>=-35;z-=4)for(const x of[-2.8,2.8]){mesh(cyl(.06,.08,1.2),rust,x,.6,z);mesh(ball(.14),glow(0x55ddff,1),x,1.3,z)}
 mesh(box(12,7,.6),surface('brick',4,2.5,{color:0x6a5a66}),0,3.5,-54.2);
@@ -268,7 +314,8 @@ mesh(box(12.6,.5,1),brass,0,7.1,-54);
 for(const x of[-5,-3.5,3.5,5]){const m=mesh(box(1,4.4,.08),mirror,x,2.6,-53.85);mesh(box(1.15,4.55,.04),brass,x,2.6,-53.88)}
 const sign=mesh(box(5,1,.1),new T.MeshBasicMaterial({map:tex(512,104,(g,w,h)=>{g.fillStyle='#14101c';g.fillRect(0,0,w,h);g.fillStyle='#ffcf7a';g.font='56px serif';g.textAlign='center';g.fillText('MIRROR HOUSE',w/2,72)})}),0,6,-53.8);
 const portalMat=new T.MeshStandardMaterial({color:0x0b0d16,emissive:0xff88cc,emissiveIntensity:0,metalness:1,roughness:.15});
-mesh(box(2.6,4,.1),portalMat,0,2,-53.8);mesh(new T.TorusGeometry(2.1,.14,8,48,Math.PI),brass,0,2.9,-53.7);
+mesh(box(2.6,4,.1),portalMat,0,2,-53.8);
+makeDoor(scene,0,-53.55,2.6,3.9).want=()=>solved()&&within(0,-52,9)?1.85:0;mesh(new T.TorusGeometry(2.1,.14,8,48,Math.PI),brass,0,2.9,-53.7);
 const houseLight=new T.PointLight(0x99aaff,1.2,22);houseLight.position.set(0,6,-46);scene.add(houseLight);
 const mirrors=[[-5,-46,2],[5,-46,5],[0,-43,3]].map(([x,z,off])=>{const g=new T.Group();g.position.set(x,0,z);scene.add(g);
   mesh(cyl(.5,.6,.25),rust,0,.12,0,g);mesh(box(1.3,2.3,.1),brass,0,1.45,0,g);mesh(box(1.1,2.1,.04),mirror,0,1.45,.07,g);
@@ -280,14 +327,164 @@ const floorB=mesh(new T.CircleGeometry(14,64),surface('hardwood2',9,9,{color:0x6
 const flip=spin.clone();flip.children.slice().forEach(c=>{c.traverse(o=>{o.children.slice().forEach(k=>{if(k.isLight)o.remove(k)})})});
 flip.position.set(DIM,13,-6);flip.rotation.set(Math.PI,0,0);scene.add(flip);
 const doors=[];for(let i=0;i<9;i++){const a=i/9*6.283,d=new T.Group();d.position.set(DIM+Math.sin(a)*17,3+i%3*2,Math.cos(a)*17);d.rotation.y=a;scene.add(d);
-  mesh(box(2,3.6,.2),brass,0,0,0,d);mesh(box(1.7,3.3,.25),glow(i%2?0x66ffee:0xffaa66,.6),0,0,0,d);doors.push(d)}
-const homeMat=glow(0x66aaff,.8);mesh(box(2.2,3.6,.1),homeMat,DIM,1.8,11);mesh(new T.TorusGeometry(1.8,.12,8,48,Math.PI),brass,DIM,2.6,11);
+  mesh(box(1.8,3.3,.05),glow(i%2?0x66ffee:0xffaa66,.6),0,0,.12,d);const f=makeDoor(d,0,-.08,1.8,3.3,Math.PI);f.g.position.y=-1.68;f.want=()=>.35+i%3*.3;doors.push(d)}
+const homeMat=glow(0x66aaff,.8);mesh(box(2.2,3.6,.1),homeMat,DIM,1.8,11);
+makeDoor(scene,DIM,10.75,2.2,3.5,Math.PI).want=()=>dim&&within(DIM,11,7)?1.8:0;mesh(new T.TorusGeometry(1.8,.12,8,48,Math.PI),brass,DIM,2.6,11);
 const dimLight=new T.PointLight(0xffc0dd,.8,40);dimLight.position.set(DIM,7,2);scene.add(dimLight);
 
 const memories=[[11,6.5,'Memory 1: A child asks the robot if it gets lonely. You are the one who answers for it.'],
   [-6,-40,'Memory 2: You, older, chaining the front gate. You leave one light on.'],
   [DIM,-6,'Memory 3: "If I forget," you tell the robot, "make me fix it again."']]
   .map(([x,z,text])=>{const o=mesh(new T.IcosahedronGeometry(.22,1),glow(0xffe29a,1.6),x,1.2,z);o.visible=false;return{o,text,got:false}});
+
+// chapter two: the Big Top
+const MOON=-400,ROOM=-800;
+function arch(x,z,ry,label){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+  const cloth=new T.MeshStandardMaterial({map:stripes,roughness:.8,side:T.DoubleSide});
+  for(const px of[-1.7,1.7]){mesh(cyl(.28,.34,3.8,16),cloth,px,1.9,0,g);mesh(ball(.3),brass,px,4,0,g)}
+  mesh(new T.ConeGeometry(2.6,1.6,4),cloth,0,5,0,g).rotation.y=Math.PI/4;
+  mesh(box(2.9,3.3,.06),mat(0x120709,0xffa050,.12),0,1.65,-.14,g);makeFlaps(g);
+  const board=new T.MeshBasicMaterial({map:tex(512,128,(c,w,h)=>{c.fillStyle='#2a0d14';c.fillRect(0,0,w,h);c.fillStyle='#ffcf7a';c.font='64px serif';c.textAlign='center';c.fillText(label,w/2,88)})});
+  for(const f of[1,-1])mesh(new T.PlaneGeometry(3,.75),board,0,3.7,f*.36,g).rotation.y=f<0?Math.PI:0}
+arch(17.5,-3,-Math.PI/2,'BIG TOP');arch(ROOM,-15,0,'EXIT');
+const sawdust=tex(512,512,(g,w)=>{g.fillStyle='#8a6a42';g.fillRect(0,0,w,w);grime(g,w,w,22000,.3)},6,6);
+const big=new T.Group();big.position.x=MOON;scene.add(big);
+mesh(new T.CircleGeometry(20,96),new T.MeshStandardMaterial({map:sawdust,color:0xa89078,envMapIntensity:.2,bumpMap:sawdust,bumpScale:.05,roughness:1}),0,0,0,big).rotation.x=-Math.PI/2;
+const walls=tex(1024,256,(g,w,h)=>{for(let i=0;i<8;i++){g.fillStyle=i%2?'#c9b48f':'#7d2233';g.fillRect(i*128,0,128,h)}grime(g,w,h,9000,.25)},5,1);
+const canvasMat=new T.MeshStandardMaterial({map:walls,color:0x8a7468,side:T.BackSide,roughness:.95,envMapIntensity:.15});
+mesh(new T.CylinderGeometry(20,20,9,80,1,true),canvasMat,0,4.5,0,big);mesh(new T.ConeGeometry(20,8,80,1,true),canvasMat,0,13,0,big);
+for(let i=0;i<40;i++){const a=i/40*6.283;mesh(box(1.1,.45,.5),mat(i%2?0x8d2f45:0xd9c9a8),Math.sin(a)*8,.22,Math.cos(a)*8,big).rotation.y=a}
+for(const x of[-9,9]){mesh(cyl(.18,.22,13,12),brass,x,6.5,-3,big);mesh(box(1.2,.1,1.2),brass,x,9,-3,big)}
+mesh(cyl(.02,.02,18,6),brass,0,9,-3,big).rotation.z=Math.PI/2;
+const swingBar=new T.Group();swingBar.position.set(0,13,-6);big.add(swingBar);
+for(const x of[-.8,.8])mesh(cyl(.02,.02,6,6),brass,x,-3,0,swingBar);mesh(cyl(.07,.07,1.8,8),mat(0xb8323f),0,-6,0,swingBar).rotation.z=Math.PI/2;
+for(let tier=0;tier<3;tier++)for(let i=0;i<56;i++){const a=i/56*6.283,r=16.6+tier*1.1;if(Math.cos(a)<-.9)continue;
+  mesh(box(1.6,.25,.8),mat(0x5a3b32),Math.sin(a)*r,.5+tier*.7,Math.cos(a)*r,big).rotation.y=a}
+for(let i=0;i<24;i++){const a=i/24*6.283;mesh(ball(.16),glow(0xffd27a,1.6),Math.sin(a)*19.4,7.5,Math.cos(a)*19.4,big)}
+for(const [x,z,c] of[[0,0,0xfff2dd],[-10,8,0xff8866],[10,-8,0x88aaff]]){const l=new T.PointLight(c,.32,32);l.position.set(MOON+x,9,z);scene.add(l)}
+const orb=(geo,c,x,y,z)=>{const o=mesh(geo,glow(c,1.3),x,y,z);o.visible=false;return{o,got:false}};
+const cells=[[-17,8],[8,18],[0,-48]].map(([x,z])=>orb(cyl(.18,.18,.6,12),0x66ffaa,x,1.1,z));
+const touch=matchMedia('(pointer:coarse)').matches;
+const shards=[[-9,4,0xff4455],[10,-4,0x44aaff],[2,-10,0xffcc33]].map(([x,z,c])=>{const b=orb(ball(.42),c,ROOM+x,touch?1.7:3.1,z);b.o.scale.y=1.25;b.o.material.emissiveIntensity=1.1;
+  mesh(cyl(.008,.008,1,4),brass,0,-.85,0,b.o);b.o.visible=true;return b});
+
+// ladder up the west pole, and the zipline across the ring
+const ladder=new T.Group();ladder.position.set(MOON-9,0,-2.45);scene.add(ladder);
+for(const x of[-.35,.35])mesh(cyl(.05,.05,10,8),brass,x,5,0,ladder);
+for(let y=.35;y<9.6;y+=.42)mesh(cyl(.035,.035,.7,8),doorWood,0,y,0,ladder).rotation.z=Math.PI/2;
+function cable(a,b){const A=new T.Vector3(...a),d=new T.Vector3(...b).sub(A),o=mesh(cyl(.035,.035,d.length(),6),brass);
+  o.position.copy(A).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o}
+const zipFrom=[MOON-8.4,11.4,-2.8],zipTo=[MOON+18.3,6.5,6.2];cable(zipFrom,zipTo);
+mesh(box(.3,3.4,3),mat(0x050203),MOON+18.7,6,6.35).rotation.y=-.33;
+const trolley=new T.Group();trolley.position.set(...zipFrom);scene.add(trolley);
+mesh(ball(.14),brass,0,0,0,trolley);for(const z of[-.3,.3])mesh(cyl(.025,.025,.6,6),brass,0,-.3,z/2,trolley).rotation.x=-z;
+mesh(cyl(.05,.05,.8,8),mat(0xb8323f),0,-.6,0,trolley).rotation.x=Math.PI/2;
+// the backstage room
+const room=new T.Group();room.position.x=ROOM;scene.add(room);
+mesh(new T.PlaneGeometry(30,32),surface('hardwood2',6,6,{color:0x7a5a48,envMapIntensity:.2}),0,0,-1.5,room).rotation.x=-Math.PI/2;
+const roomWall=surface('brick',8,2,{color:0x6a4a44,envMapIntensity:.15});
+for(const [w,d,x,z] of[[.6,31,-14.6,-1.5],[.6,31,14.6,-1.5],[30,.6,0,13.6],[30,.6,0,-16.8]])mesh(box(w,8,d),roomWall,x,4,z,room);
+for(let x=-12;x<=12;x+=6)mesh(box(.35,.35,31),doorTrim,x,8,-1.5,room);
+mesh(box(11.8,8,.6),roomWall,-8.7,4,-13.2,room);mesh(box(11.8,8,.6),roomWall,8.7,4,-13.2,room);
+mesh(box(5.6,2.6,.6),roomWall,0,6.7,-13.2,room);
+const crateMat=surface('hardwood2',1,1,{color:0x9a7450});
+for(const [x,z,n] of[[-12.8,9,3],[-12.8,6.6,1],[12.8,-9,2],[12.8,-6.6,1],[-12.8,-8,2],[12.8,9.5,2],[8,12,1],[-7,12,2]])
+  for(let i=0;i<n;i++){const c=mesh(box(1.6,1.4,1.6),crateMat,x,.7+i*1.42,z,room);c.rotation.y=(i*.35+x)%.4}
+for(const z of[-3,3])for(const x of[-13.9,13.9]){for(const y of[1.4,2.8])mesh(box(.8,.1,3),doorTrim,x,y,z,room);
+  for(let i=0;i<4;i++)mesh(ball(.25),mat([0xc94f5d,0x4f8fc9,0xd9b44a,0x6aa574][i]),x,1.7+(i%2)*1.4,z-1+i*.65,room)}
+for(const [x,z] of[[-7,4],[7,4],[0,-8]]){mesh(cyl(.02,.02,2,6),brass,x,7,z,room);mesh(new T.ConeGeometry(.7,.5,16,1,true),brass,x,6,z,room);mesh(ball(.18),glow(0xffd27a,2),x,5.75,z,room)}
+for(const [x,z] of[[-7,4],[7,-5]]){const l=new T.PointLight(0xffd0a0,.55,24);l.position.set(ROOM+x,5.5,z);scene.add(l)}
+cable([ROOM-14.3,7,6],[ROOM,4.2,6]);
+
+// the bricked-up exit
+const wallMat=new T.MeshStandardMaterial({map:photo('brick_bump',2,2),bumpMap:photo('brick_bump',2,2),bumpScale:.05,color:0xe0b45a,emissive:0x3a2a0c,roughness:.9,envMapIntensity:.15});
+const wall=mesh(box(5.6,5.4,.66),wallMat,ROOM,2.7,-13.2);
+function item(x,z){const g=new T.Group();g.position.set(ROOM+x,1,z);g.visible=false;scene.add(g);return g}
+const tnt=item(-11,-2),lighter=item(11,6);
+const stick=mat(0xc0262c,0xff2222,.35);
+for(const [x,y] of[[-.18,0],[0,0],[.18,0],[-.09,.16],[.09,.16]])mesh(cyl(.085,.085,.62,12),stick,x,y,0,tnt).rotation.x=Math.PI/2;
+for(const z of[-.18,.18])mesh(box(.5,.34,.05),mat(0x222222),0,.07,z,tnt);
+mesh(cyl(.012,.012,.3,6),mat(0xd9c9a8),0,.36,0,tnt);
+mesh(box(.24,.34,.1),brass,0,0,0,lighter);mesh(new T.ConeGeometry(.07,.22,10),glow(0xffaa33,1.8),0,.3,0,lighter);
+const spark=mesh(ball(.09),glow(0xffdd66,2),ROOM,.9,-12.6);spark.visible=false;
+const flash=new T.PointLight(0xffaa55,0,45);flash.position.set(ROOM,3,-11);scene.add(flash);
+const rubble=[];for(let i=0;i<70;i++){const o=mesh(box(.55,.3,.35),wallMat,ROOM,0,-13.2);o.visible=false;rubble.push({o,v:new T.Vector3()})}
+
+// dense pine forest outside the fence, leaving the park, the gate path and the big rides clear
+{const inPark=(x,z)=>Math.hypot(x,z)<25.5||(Math.abs(x)<6.5&&z<-18&&z>-44)||Math.hypot(x,z+47)<15.5||Math.hypot(x+18,(z+34)*.6)<12||Math.hypot(x-18,z+30)<5;
+  const soil=tex(256,256,(g,w)=>{g.fillStyle='#232a1c';g.fillRect(0,0,w,w);grime(g,w,w,5000,.16)},40,40);
+  const shape=new T.Shape();shape.absarc(0,0,95,0,Math.PI*2);
+  const park=new T.Path();park.absarc(0,0,23.6,0,Math.PI*2,true);shape.holes.push(park);
+  soil.repeat.set(.2,.2);
+  const floor=mesh(new T.ShapeGeometry(shape,96),new T.MeshStandardMaterial({map:soil,roughness:1,envMapIntensity:.1}),0,.012,0);floor.rotation.x=-Math.PI/2;
+  // keep brick underfoot where the path and the Mirror House yard leave the plaza
+  const paved=(w,d,x,z)=>{const m=new T.MeshStandardMaterial({map:photo('brick_diffuse',w/4,d/4),bumpMap:photo('brick_bump',w/4,d/4),bumpScale:.05,color:0x8a817c,roughness:.85,envMapIntensity:.4});
+    mesh(new T.PlaneGeometry(w,d),m,x,.022,z).rotation.x=-Math.PI/2};
+  paved(7,17,0,-31.2);paved(23,19,0,-47);
+  const spots=[];
+  for(let gx=-72;gx<=72;gx+=2.7)for(let gz=-84;gz<=66;gz+=2.7){const x=gx+(Math.random()-.5)*2.1,z=gz+(Math.random()-.5)*2.1;
+    if(!inPark(x,z)&&Math.hypot(x,z)<(z<-30?82:62))spots.push([x,z,.7+Math.random()*.8])}
+  const make=(geo,color)=>{const m=new T.InstancedMesh(geo,new T.MeshStandardMaterial({color,roughness:1,envMapIntensity:.12}),spots.length);scene.add(m);return m};
+  const trunks=make(new T.CylinderGeometry(.16,.28,2,6),0x2b1d14);
+  const tiers=[[1.7,2.6,2.4,0x14301f],[1.3,2.3,3.7,0x183824],[.85,2,4.9,0x1d422a]].map(([r,h,y,c])=>({m:make(new T.ConeGeometry(r,h,8),c),y}));
+  const o=new T.Object3D();
+  spots.forEach(([x,z,k],i)=>{o.scale.setScalar(k);o.rotation.y=Math.random()*6;o.position.set(x,k,z);o.updateMatrix();trunks.setMatrixAt(i,o.matrix);
+    for(const t of tiers){o.position.y=t.y*k;o.updateMatrix();t.m.setMatrixAt(i,o.matrix)}})}
+
+// the yard beyond the wall, with a dog pinned under a fallen beam
+const RUIN=-1200;
+const yardG=new T.Group();yardG.position.x=RUIN;scene.add(yardG);
+mesh(new T.CircleGeometry(40,96),surface('brick',16,16,{color:0x6a625e,envMapIntensity:.25}),0,0,0,yardG).rotation.x=-Math.PI/2;
+const yardBrick=surface('brick',.5,.5,{color:0x9a6a5a}),timber=surface('hardwood2',3,.4,{color:0x6a4a34});
+for(let i=0;i<230;i++){const a=Math.random()*6.283,pile=i<90,r=pile?1+Math.random()*1.9:5+Math.random()*9,x=Math.sin(a)*r,z=pile?-5.6+Math.cos(a)*r*.6:Math.cos(a)*r;
+  if(pile&&z>-4.7&&Math.abs(x)<1.6)continue;
+  const o=mesh(box(.55,.28,.32),yardBrick,x,pile?Math.random()*Math.max(.15,1.5-r*.5):.14,z,yardG);o.rotation.set(Math.random()*(pile?3:.2),Math.random()*6,Math.random()*(pile?3:.2))}
+for(const [x,h] of[[-5.5,4],[-3,2.6],[3,3.2],[5.5,4.6]])mesh(box(2.4,h,.6),yardBrick,x,h/2,11,yardG);
+for(const [x,z,ry,tilt] of[[-3.2,-6.5,.5,.5],[3,-7,-.7,.4],[-7,3,1.2,0]])mesh(box(4,.3,.3),timber,x,tilt?1:.2,z,yardG).rotation.set(0,ry,tilt);
+for(let i=0;i<150;i++){const a=i/150*6.283+Math.random()*.03,r=16+Math.random()*13,k=.7+Math.random()*.8,g=new T.Group();g.position.set(Math.sin(a)*r,0,Math.cos(a)*r);g.scale.setScalar(k);yardG.add(g);
+  mesh(cyl(.16,.28,2,6),bark,0,1,0,g);for(const [cr,ch2,y] of[[1.7,2.6,2.4],[1.2,2.3,3.9]])mesh(new T.ConeGeometry(cr,ch2,7),mat(0x183824),0,y,0,g);
+  g.traverse(o=>{if(o.isMesh)o.userData.noShadow=true})}
+for(const [x,z] of[[-5,0],[5,-4]]){mesh(cyl(.08,.1,3.6,8),rust,x,1.8,z,yardG);mesh(ball(.25),glow(0xffd27a,1.6),x,3.7,z,yardG);
+  const l=new T.PointLight(0xffc080,1,16);l.position.set(RUIN+x,3.6,z);scene.add(l)}
+// the dog
+const dog=new T.Group();dog.position.set(0,0,-4.6);yardG.add(dog);
+const fur=mat(0xb0743c),ears=mat(0x6a3f22),cream=mat(0xe6cda4),black=mat(0x151010);fur.metalness=ears.metalness=cream.metalness=0;fur.roughness=ears.roughness=cream.roughness=.95;
+blob(dog,fur,0,.34,-.2,.3,.27,.55);blob(dog,cream,0,.28,.1,.24,.22,.28);
+const dogHead=new T.Group();dogHead.position.set(0,.66,.36);dog.add(dogHead);
+blob(dogHead,fur,0,0,0,.24,.23,.23);blob(dogHead,cream,0,-.07,.21,.13,.1,.17);mesh(ball(.045),black,0,-.04,.37,dogHead);
+for(const x of[-.09,.09]){mesh(ball(.035),black,x,.05,.205,dogHead);mesh(ball(.012),glow(0xffffff,.8),x+.012,.065,.235,dogHead)}
+for(const x of[-.23,.23])blob(dogHead,ears,x,-.02,-.02,.08,.2,.12,x>0?.4:-.4);
+for(const x of[-.16,.16]){limb(dog,fur,[x,.3,.16],[x,.07,.42],.09,.06);blob(dog,cream,x,.06,.47,.08,.055,.1);limb(dog,fur,[x*1.4,.3,-.5],[x*1.7,.07,-.28],.11,.07)}
+const tail=new T.Group();tail.position.set(0,.4,-.72);dog.add(tail);limb(tail,fur,[0,0,0],[0,.32,-.3],.07,.035);
+const beam=mesh(box(3.4,.3,.34),timber,0,.75,-4.95,yardG);beam.rotation.z=.07;
+const weight=mesh(box(.9,.5,.6),yardBrick,.95,1.2,-4.95,yardG);
+// the trap plate the dog leads you onto
+const TRAPX=7.5,TRAPZ=3;
+{const plate=mesh(box(2.2,.05,2.2),mat(0x1c1512),TRAPX,.03,TRAPZ,yardG);plate.rotation.y=.3;
+  for(const [w,a] of[[1.9,.7],[1.3,-.5],[.9,2]]){const c=mesh(box(w,.02,.05),mat(0x050303),TRAPX,.065,TRAPZ,yardG);c.rotation.y=a}}
+// the chute: built flat, then sheared so the whole hallway runs downhill forever
+const CH=1200,SLOPE=.18,EDGE=-150,floorY=z=>z*SLOPE;
+const chuteG=new T.Group();chuteG.matrixAutoUpdate=false;chuteG.matrix.set(1,0,0,CH, 0,1,SLOPE,0, 0,0,1,0, 0,0,0,1);scene.add(chuteG);
+const chuteFloor=surface('brick',2,56,{color:0x55474e}),chuteWall=surface('brick',60,3,{color:0x3d2f38}),chuteRib=surface('hardwood2',1,3,{color:0x4a3428});
+const slab=(w,h,d,m,x,y,z)=>{const o=mesh(box(w,h,d),m,x,y,z,chuteG);o.userData.noShadow=true;return o};
+slab(7.4,.5,195,chuteFloor,0,-.25,EDGE+97.5);
+for(const x of[-3.9,3.9])slab(.5,16,280,chuteWall,x,0,-95);
+slab(8.3,.4,280,chuteWall,0,6.4,-95);
+for(let z=36;z>-232;z-=9){for(const x of[-3.55,3.55])slab(.3,6.4,.45,chuteRib,x,3.1,z);slab(7.4,.35,.45,chuteRib,0,6.05,z);
+  for(const x of[-3.3,3.3])slab(.14,.34,.14,glow(0xff9a3d,2),x,3.4,z-4.5)}
+const PADS=[[0,-153.2],[1.2,-157.9],[-1,-162.6],[.8,-167.3]],LEDGE=-170.5,edgeGlow=glow(0x7ffcff,1.2);
+for(const [x,z] of PADS){slab(3,.5,3,chuteFloor,x,-.25,z);for(const d of[-1.45,1.45])slab(3,.06,.08,edgeGlow,x,.03,z+d)}
+slab(7.4,.5,15.5,chuteFloor,0,-.25,LEDGE-7.75);
+slab(7.4,.06,.1,edgeGlow,0,.03,EDGE);slab(7.4,.06,.1,edgeGlow,0,.03,LEDGE);
+for(const x of[-1.5,1.5])slab(.4,4,.4,glow(0xffb040,1.6),x,2,-184);slab(3.4,.4,.4,glow(0xffb040,1.6),0,4.1,-184);slab(2.6,3.9,.1,new T.MeshBasicMaterial({color:0xffd27a,fog:false}),0,1.95,-185);
+const chuteLights=[0,1,2].map(()=>{const l=new T.PointLight(0xffa860,0,22);scene.add(l);return l});
+// the boulder
+const boulderGeo=new T.IcosahedronGeometry(2.9,4);
+{const a=boulderGeo.attributes.position,v=new T.Vector3();for(let i=0;i<a.count;i++){v.fromBufferAttribute(a,i);
+  v.multiplyScalar(1+.11*Math.sin(v.x*2.3+v.y)*Math.sin(v.y*1.9+v.z*2.7)+.04*Math.sin(v.z*5+v.x*4));a.setXYZ(i,v.x,v.y,v.z)}boulderGeo.computeVertexNormals();
+  const c=new Float32Array(a.count*3);for(let i=0;i<a.count;i+=3){v.fromBufferAttribute(a,i);const k=.75+.25*Math.sin(v.x*3.1+v.z*1.7)*Math.sin(v.y*2.6-v.x)+(Math.random()-.5)*.12;for(let j=0;j<3;j++)c.set([k,k*.94,k*.88],(i+j)*3)}
+  boulderGeo.setAttribute('color',new T.BufferAttribute(c,3))}
+const boulder=new T.Mesh(boulderGeo,new T.MeshStandardMaterial({color:0x8a7d70,vertexColors:true,roughness:.95,metalness:0,flatShading:true,envMapIntensity:.25}));boulder.visible=false;boulder.userData.noShadow=true;scene.add(boulder);
 
 // sound: an original music-box loop that runs slightly flat and slow
 let ac,note=0,nextNote=0,musicBus,fxBus;
@@ -304,13 +501,139 @@ const tune=[523,622,784,740,622,523,587,415,466,587,698,622,587,494,523,0];
 
 let mode='title',t=0,clock=0,yaw=0,pitch=-.05,turns=0,powered=0,warm=true,speed=0;
 const pos=new T.Vector3(0,1.7,15.8),keys={};
-let open=false,dim=false,visited=false,found=0,cool=0,sayTimer=0;
+let open=false,dim=false,visited=false,found=0,cool=0,sayTimer=0,ch=0,inTent=false,hasTnt=false,hasLighter=false,blown=false,fuse=0,shake=0,zipped=false,lift=0,zipT=0,perched=false,ruin=false,dogSaved=false,saveT=0,chute=false,canSprint=false,across=false,chasing=false,rockZ=0,chuteT=0,fallT=0,veil=0,air=0,jumped=false,check=[0,0],barkT=0,rumbleT=0,beatT=0,beat=0;
 const tell=(text,sec=6)=>{say(text);sayTimer=sec};
-const walkable=(x,z)=>{if(dim)return Math.hypot(x-DIM,z)<13;const d=Math.hypot(x,z);
-  return(d>=7&&d<=22)||(open&&((Math.abs(x)<2.3&&z<-19&&z>-41)||Math.hypot(x,z+46)<10))};
-const nearMirror=()=>mode==='explore'&&!dim&&mirrors.find(m=>Math.hypot(pos.x-m.g.position.x,pos.z-m.g.position.z)<2.2);
+const walkable=(x,z)=>{if(chute)return Math.abs(x-CH)<3.2&&z<3&&z>-186;if(ruin)return Math.hypot(x-RUIN,z)<13&&Math.hypot(x-RUIN,z+5)>1.5;if(inTent){if(!zipped)return Math.hypot(x-MOON,z)<16&&Math.hypot(x-MOON+9,z+3)>.5;
+  return Math.abs(x-ROOM)<13&&z<12.2&&((z>-12.4)||(blown&&Math.abs(x-ROOM)<2.5))}if(dim)return Math.hypot(x-DIM,z)<13;const d=Math.hypot(x,z);
+  return(d>=7&&d<=22&&Math.hypot(x-17.5,z+3)>1.8)||(open&&((Math.abs(x)<2.3&&z<-19&&z>-41)||Math.hypot(x,z+46)<10))};
+const count=a=>a.filter(c=>c.got).length;
+const rocketReady=()=>mode==='explore'&&!inTent&&ch===1&&!dim&&count(cells)===3&&Math.hypot(pos.x-17.5,pos.z+3)<4;
+const wallReady=()=>mode==='explore'&&inTent&&hasTnt&&hasLighter&&!blown&&!fuse&&Math.hypot(pos.x-ROOM,pos.z+12.4)<3;
+function placeWall(){wall.visible=!blown;for(const r of rubble)r.o.visible=false}
+function explode(){blown=true;fuse=0;spark.visible=false;tnt.visible=false;wall.visible=false;flash.intensity=8;shake=1.2;
+  for(const r of rubble){r.o.visible=true;r.o.position.set(ROOM+(Math.random()-.5)*5,Math.random()*5.5+.3,-13.2);
+    r.v.set((Math.random()-.5)*6,Math.random()*5,(Math.random()-.75)*9)}
+  for(const [f,d] of[[55,1.6],[38,2.2],[90,.9],[130,.5]])tone(f,d,.35,'sawtooth');
+  tell('BOOM. The wall is gone. Walk through.',7);objective()}
+function skyTo(x){nightStars.position.x=x;lunar.position.x=45+x;sunBall.position.x=-45+x}
+function enterRuin(){goMoon(false);ruin=true;skyTo(RUIN);pos.set(RUIN,1.7,7);yaw=0;pitch=-.08;bot.position.set(RUIN+(warm?1.8:-3),0,8);objective();
+  tell('Past the wall, the yard has caved in. Something is whimpering in the rubble.',8)}
+const nearDog=()=>mode==='explore'&&ruin&&!dogSaved&&Math.hypot(pos.x-RUIN,pos.z+4.4)<2.8;
+// the click challenge: ten hits in a row, one miss starts over
+let qPos=0,qDir=1,qHits=0,qZone=.4;const QW=.18;
+function placeZone(){qZone=.06+Math.random()*(.88-QW);$('qzone').style.left=qZone*100+'%';$('qzone').style.width=QW*100+'%'}
+function startChallenge(){mode='qte';qHits=0;qPos=0;qDir=1;placeZone();$('qcount').textContent='0 / 10';$('qmsg').textContent='';say('');$('qte').hidden=false;for(const k in keys)keys[k]=false}
+function stopChallenge(){mode='explore';$('qte').hidden=true}
+function woof(high){sweep(high?620:480,high?360:250,.13,.16);noise(.1,900,.1,'bandpass')}
+function hit(){
+  if(mode!=='qte'||paused)return;
+  if(qPos>=qZone&&qPos<=qZone+QW){qHits++;tone(500+qHits*55,.25,.1,'sine');$('qmsg').textContent=['Good.','It moved!','Keep going.','Hold it.','Halfway!','Six.','Seven.','Almost.','One more!',''][qHits-1];placeZone()}
+  else{qHits=0;sweep(220,90,.35,.12);$('qmsg').textContent='Missed. The beam drops back. Start again.'}
+  $('qcount').textContent=qHits+' / 10';
+  if(qHits===10){stopChallenge();dogSaved=true;saveT=0;woof(true);setTimeout(()=>woof(true),260);objective();tell('You did it! The dog is free.',6)}}
+$('qte').addEventListener('pointerdown',e=>{if(e.button===0){e.preventDefault();hit()}});
+function dogStep(dt){
+  if(!ruin)return;
+  if(mode==='qte'){qPos+=qDir*dt*.85;if(qPos>=1){qPos=1;qDir=-1}else if(qPos<=0){qPos=0;qDir=1}$('qline').style.left=qPos*100+'%'}
+  const lifted=dogSaved?1:mode==='qte'?qHits/10*.35:0,k=Math.min(1,dt*3);
+  beam.position.y+=(.75+lifted*1.1-beam.position.y)*k;weight.position.y=beam.position.y+.45;
+  if(dogSaved){beam.position.z+=(-7.2-beam.position.z)*k*.4;weight.position.z=beam.position.z}
+  if(beam.position.z<-6){beam.position.y+=(.2-beam.position.y)*k*1.8;weight.position.y=beam.position.y+.4}
+  tail.rotation.z=Math.sin(clock*(dogSaved?18:3))*(dogSaved?.7:.15);
+  dogHead.rotation.z=dogSaved?Math.sin(clock*3)*.12:.22+Math.sin(clock*1.3)*.05;
+  dog.position.y=chute?dog.position.y:dogSaved?Math.abs(Math.sin(clock*6))*.22:-.08;
+  if(dogSaved){if(mode!=='explore')return;
+    const was7=saveT>7;saveT+=dt;const px=pos.x-RUIN,pz=pos.z,face=(x,z)=>dog.rotation.y=turnTo(dog.rotation.y,Math.atan2(x,z),Math.min(1,dt*10));
+    if(saveT<=7){const a=saveT<2.2?1.2:1.2+(saveT-2.2)*3.4,tx=px+Math.sin(a)*1.8,tz=pz+Math.cos(a)*1.8,k=Math.min(1,dt*(saveT<2.2?2:7));
+      dog.position.x+=(tx-dog.position.x)*k;dog.position.z+=(tz-dog.position.z)*k;
+      if(saveT<2.2)face(px-dog.position.x,pz-dog.position.z);else face(Math.cos(a),-Math.sin(a))}
+    else{if(!was7){objective();woof(true);tell('He wants you to follow him.',5)}
+      const dx=TRAPX-dog.position.x,dz=TRAPZ-dog.position.z,d=Math.hypot(dx,dz);
+      if(d>.15){const v=Math.min(d,3.4*dt);dog.position.x+=dx/d*v;dog.position.z+=dz/d*v;face(dx,dz)}
+      else{face(px-dog.position.x,pz-dog.position.z);barkT-=dt;if(barkT<=0){barkT=2.2;woof(true)}}
+      if(d<1.5&&Math.hypot(px-TRAPX,pz-TRAPZ)<1.5)startFall()}}
+  else if(mode==='explore'){saveT-=dt;if(saveT<=0){saveT=3+Math.random()*2;if(Math.hypot(pos.x-RUIN,pos.z+4.6)<11)sweep(900,620,.5,.05,'triangle')}}}
+function startFall(){mode='fall';fallT=0;for(const k in keys)keys[k]=false;say('CRACK! The floor gives way under all three of you.');sayTimer=3;goal('');
+  sweep(700,90,2.2,.18);noise(1.2,900,.8,'lowpass',80)}
+function dogHome(){yardG.add(dog);dog.position.set(0,0,-4.6);dog.rotation.set(0,0,0)}
+function placeRunners(){const z=pos.z-4.5;scene.add(dog);dog.position.set(CH-1,floorY(z),z);dog.rotation.set(0,Math.PI,0);
+  bot.position.set(CH+1.8,floorY(z+1),z+1);bot.rotation.set(0,Math.PI,0)}
+function enterChute(z=0){ruin=false;chute=true;inTent=false;zipped=false;dim=false;lift=floorY(z);hop=0;rising=0;air=0;shake=0;
+  mode='explore';chasing=false;across=z<LEDGE;rockZ=z+16;chuteT=0;check=[0,across?LEDGE-4:z];
+  pos.set(CH,1.7,across?LEDGE-4:z);yaw=0;pitch=-.12;bot.visible=true;placeRunners();
+  scene.background.set(0x0a0610);scene.fog.color.copy(scene.background);scene.fog.density=.04;
+  chuteLights.forEach(l=>l.intensity=1.1);boulder.visible=true;placeRock(0);objective();
+  if(!across)tell(canSprint?'The boulder is loose again. RUN!':'You land hard, in a hallway that slopes down and never seems to end.',4)}
+function leaveChute(){chute=false;chasing=false;boulder.visible=false;chuteLights.forEach(l=>l.intensity=0);$('learn').hidden=true}
+function placeRock(moved){boulder.position.set(CH,floorY(rockZ)+2.75,rockZ);boulder.rotation.x-=moved/2.9}
+function startChase(){if(chasing||across||!chute)return;chasing=true;rockZ=Math.min(rockZ,pos.z+16);chuteT=0;objective();tone(55,1.2,.3,'sawtooth');noise(1.5,500,.7,'lowpass',60)}
+function caught(){veil=1.4;const z=pos.z<-75?-75:0;pos.set(CH,1.7,z);lift=floorY(z);hop=0;rising=0;rockZ=z+17;check=[0,z];placeRunners();
+  noise(.8,300,.9,'lowpass',60);tell('The boulder caught you! Hold Q to sprint.',4)}
+const sprinting=()=>canSprint&&keys.q&&chute&&pos.z>EDGE+.5&&(keys.w||keys.a||keys.s||keys.d);
+const supported=(x,z)=>z>EDGE-.05||z<LEDGE+.05||PADS.some(([px,pz])=>Math.abs(x-CH-px)<1.6&&Math.abs(z-pz)<1.6);
+// companions cross the gap in little arcs from pad to pad
+const HOPS=[[0,-149],...PADS,[0,-172],[0,-176]];
+function runner(o,dt,side,behind,finalZ){let z=o.position.z;const goingOver=pos.z<EDGE+14;
+  const tz=goingOver?finalZ:Math.max(EDGE+1+behind,pos.z-4.5+behind);
+  const d=tz-z,step=Math.sign(d)*Math.min(Math.abs(d),(goingOver?6.5:9)*dt);z+=step;
+  let x=side,arc=0;
+  for(let i=0;i<HOPS.length-1;i++){const [ax,az]=HOPS[i],[bx,bz]=HOPS[i+1];if(z<=az&&z>bz){const k=(az-z)/(az-bz);x=ax+(bx-ax)*k+side*.25;arc=i<HOPS.length-2?Math.sin(k*Math.PI)*1.4:0;break}}
+  if(z<=-176)x=side;
+  o.position.x+=(CH+x-o.position.x)*Math.min(1,dt*8);o.position.z=z;o.position.y=floorY(z)+arc;
+  const moving=Math.abs(step)>.001;o.rotation.set(0,moving?Math.PI:Math.atan2(pos.x-o.position.x,pos.z-z),0);return moving}
+function chuteStep(dt){
+  veil=Math.max(0,veil-dt);let fade=Math.min(1,veil);
+  if(mode==='fall'){fallT+=dt;lift-=Math.max(0,fallT-.5)*9*dt;pitch+=(-.9-pitch)*Math.min(1,dt*2);fade=Math.min(1,Math.max(0,(fallT-.7)/1.3));
+    if(fallT>2.6){enterChute(0);veil=1.2;fade=1}}
+  $('fade').style.opacity=fade;
+  $('tq').hidden=!(chute&&canSprint);$('tj').hidden=!chute;
+  const fov=sprinting()&&mode==='explore'?81:70;if(Math.abs(cam.fov-fov)>.1){cam.fov+=(fov-cam.fov)*Math.min(1,dt*6);cam.updateProjectionMatrix()}
+  if(!chute||mode!=='explore')return;
+  chuteT+=dt;
+  if(!canSprint&&chuteT>1.4){canSprint=true;$('learnkey').textContent=touch?'Hold » ':'Hold Q';$('learn').hidden=false;chuteT=0;objective();
+    tone(660,.5,.15,'sine');tone(990,.9,.12,'sine');noise(2,300,.5,'lowpass',80);tell('A boulder is coming down from the top!',5)}
+  if(canSprint&&!across&&!chasing&&(keys.q||chuteT>(check[1]<0?1.5:3.5)))startChase();
+  if(!$('learn').hidden&&chasing&&chuteT>3)$('learn').hidden=true;
+  // the boulder
+  let moved=0;
+  if(chasing){const stop=EDGE+5.5,next=Math.max(stop,Math.min(rockZ-5.7*dt,pos.z+22));moved=rockZ-next;rockZ=next;
+    if(rockZ-pos.z<2.8&&pos.z>EDGE+3){caught();moved=0}
+    const close=Math.max(0,1-(rockZ-pos.z-3)/20);
+    rumbleT-=dt;if(rumbleT<=0){rumbleT=.14;if(moved>0)noise(.22,90+Math.random()*80,.12+close*.4,'lowpass',50)}
+    if(shake<=0&&moved>0){pos.y=1.7+(Math.random()-.5)*close*.14}else pos.y=1.7}
+  placeRock(moved);
+  // jumping and falling over the missing floor
+  const sup=supported(pos.x,pos.z);
+  if(sup&&hop===0&&rising<=0){air=0;jumped=false;const pad=PADS.find(([px,pz])=>Math.abs(pos.x-CH-px)<1.6&&Math.abs(pos.z-pz)<1.6);
+    if(pad&&pos.z<EDGE-.2)check=[pad[0],pad[1]];else if(pos.z>EDGE&&pos.z<EDGE+8)check=[0,EDGE+1.3]}
+  else air+=dt;
+  if(!sup&&hop===0&&rising===0)rising=-.01;
+  if(hop<-5){const [cx,cz]=check;pos.set(CH+cx,1.7,cz);lift=floorY(cz);hop=0;rising=0;veil=1.1;if(chasing&&cz>EDGE)rockZ=Math.max(rockZ,cz+12);tell('You slipped. Try that jump again.',3)}
+  if(!across&&pos.z<LEDGE-.3&&hop===0){across=true;chasing=false;$('learn').hidden=true;objective();woof(true);
+    tell('You made it! All three of you. The boulder grinds to a stop.',6)}
+  // your two friends
+  runner(dog,dt,-1.1,0,-178);dog.position.y+=Math.abs(Math.sin(clock*9))*(chasing?.18:.06);runner(bot,dt,1.7,1.2,-179.5);
+  tail.rotation.z=Math.sin(clock*18)*.6;headTurn=0;
+  // torches: the three lights leapfrog down the hall with you
+  const n=Math.round((pos.z+4.5)/9);chuteLights.forEach((l,i)=>{const z=(n-i)*9+4.5;l.position.set(CH+(i%2?2.6:-2.6),floorY(z)+3.6,z)});
+  if(across&&pos.z<-182){leaveChute();finish()}}
+function finish(){mode='end';$('end').hidden=false;goal('');say('');$('qte').hidden=true;
+  $('fade').style.opacity=0;$('endtext').textContent='You step into the light. Behind you, the boulder sits stuck at the edge. The dog licks your hand. '+(warm?'Tony kneels to pat him. ':'For once, Tony comes close, to pat him. ')+'"Someone else waited all this time," he says. Seven dark worlds of the fair are still out there.'}
+function startTwo(){ch=1;for(const c of cells)c.o.visible=!c.got;objective();
+  tell((warm?'"Now you remember," it says. "My name is Tony. You gave it to me."':'"Now you remember," it says. "My name is Tony. You never asked."')+' "The Big Top is still waiting. It needs three fuses."',12)}
+function goMoon(to){leaveChute();dogHome();ruin=false;inTent=to;zipped=false;perched=false;lift=0;hop=0;rising=0;cool=2;
+  scene.background.set(to?0x160a0c:0x070916);scene.fog.color.copy(scene.background);scene.fog.density=to?.016:.028;
+  pos.set(to?MOON:15,1.7,to?12:0);yaw=to?0:Math.PI/2;pitch=to?.12:0;
+  bot.position.set(pos.x+(warm?1.8:-3),0,pos.z+(to?2:1.5));
+  if(to){ch=2;tell('The Big Top. Across the ring, a ladder climbs to a zipline.',9);objective()}}
+const nearMirror=()=>mode==='explore'&&!dim&&!inTent&&mirrors.find(m=>Math.hypot(pos.x-m.g.position.x,pos.z-m.g.position.z)<2.2);
 const solved=()=>mirrors.every(m=>m.at===m.goalStep);
-function objective(){goal((!visited?(solved()?'Step through the glowing mirror':'Go through the gate. Turn all three mirrors to face the Mirror House (green = right)'):'Find every memory, then return to the plaza side')+' · Memories '+found+'/3')}
+const nearLadder=()=>mode==='explore'&&inTent&&!zipped&&!perched&&Math.hypot(pos.x-MOON+9,pos.z+1.8)<2;
+function startClimb(){mode='climb';pos.set(MOON-9,1.7,-1.8);yaw=0;pitch=.45;hop=0;rising=0;goal('Hold W to climb');say('')}
+function startZip(){mode='zip';zipT=0;perched=false;bot.visible=false;goal('');tell('Hold on!',3);tone(520,1.5,.12,'sawtooth')}
+function landInRoom(){mode='explore';zipped=true;lift=0;cool=2;pos.set(ROOM,1.7,6);yaw=0;pitch=0;bot.visible=true;bot.position.set(ROOM+(warm?1.8:-3),0,7);objective();
+  tell('You drop into a backstage room. '+(touch?'Walk into the three lost balloons.':'Jump with Space to catch the three lost balloons.'),9)}
+function objective(){if(chute){goal(across?'Walk into the light':chasing?'RUN! Sprint and jump the gaps':canSprint?'Hold Q to sprint':'');return}if(ruin){goal(dogSaved?(saveT>7?'Follow the dog':'Good dog!'):'Help the dog');return}if(ch){if(inTent&&!zipped){goal(perched?'Grab the zipline':'Climb the ladder');return}goal(inTent?(count(shards)<3?'Catch the balloons · '+count(shards)+'/3':blown?'Go through the hole in the wall':fuse?'Stand back!':!hasTnt?'Find the TNT'+(hasLighter?'':' and a lighter'):!hasLighter?'Find a lighter':'Light the TNT at the gold brick wall'):count(cells)<3?'Find the fuses · '+count(cells)+'/3':'Enter the Big Top');return}goal((!visited?(solved()?'Walk through the open door':'Go through the gate. Turn all three mirrors to face the Mirror House (green = right)'):'Find every memory, then return to the plaza side')+' · Memories '+found+'/3')}
 function travel(to){dim=to;cool=2;
   scene.background.set(to?0x5a2a55:0x070916);scene.fog.color.copy(scene.background);
   pos.set(to?DIM:0,1.7,to?7:-49);yaw=to?0:Math.PI;pitch=to?.18:-.05;note=0;
@@ -332,10 +655,15 @@ $('kind').onclick=()=>choose(true);$('cold').onclick=()=>choose(false);
 
 const near=()=>Math.hypot(pos.x-breaker.position.x,pos.z-breaker.position.z)<2.6;
 function use(){
+  if(rocketReady()){goMoon(true);return}
+  if(nearLadder()){startClimb();return}
+  if(mode==='perch'){startZip();return}
+  if(nearDog()){startChallenge();return}
+  if(wallReady()){fuse=4;tnt.position.set(ROOM,.25,-12.6);tnt.visible=true;spark.visible=true;objective();tell('The fuse is lit. Stand back!',4);return}
   const m=nearMirror();
   if(m){if(solved())return;m.at=(m.at+1)%8;m.turn++;tone(440+m.at*40,.4,.1,'sine');
     if(m.at===m.goalStep)tell('The mirror clicks into place.',3);
-    if(solved()){tell('Light runs from mirror to mirror. The wall opens onto somewhere else.');tone(880,2,.1)}objective();return}
+    if(solved()){tell('Light runs from mirror to mirror. The doors swing open onto somewhere else.');tone(880,2,.1)}objective();return}
   if(mode!=='repair'||!near()||turns>=3)return;
   turns++;tone(90+turns*40,.5,.15,'sawtooth');
   say(['The gear grinds. Something far off groans.','A voice in the wires: "Please don\'t."',''][turns-1]);
@@ -344,8 +672,9 @@ function use(){
 $('use').onclick=use;
 let paused=false,hop=0,rising=0;
 const hint=matchMedia('(pointer:fine)').matches?'Press E to t':'T';
-const canPlay=()=>!paused&&!['title','wake','ride','approach','ticket','end'].includes(mode);
-function jump(){if(canPlay()&&hop===0){rising=4.6;tone(330,.15,.05,'sine')}}
+const canPlay=()=>!paused&&!['title','wake','ride','approach','ticket','climb','perch','zip','qte','fall','end'].includes(mode);
+function jump(){if(canPlay()&&!jumped&&(hop===0||(chute&&air<.18&&hop>-.35))){rising=4.6;jumped=chute;tone(330,.15,.05,'sine')}}
+$('tj').onpointerdown=jump;
 addEventListener('keyup',e=>{if(e.key===' '&&canPlay())e.preventDefault()});
 $('jump').onclick=jump;
 function ask(on){if(on)saveGame();paused=on;$('quit').hidden=!on;for(const k in keys)keys[k]=false;drag=null;
@@ -357,7 +686,7 @@ addEventListener('keydown',e=>{const key=e.key.toLowerCase();
   if(e.key==='Escape'){if(mode!=='title'){e.preventDefault();if(!e.repeat)ask(!paused)}return}if(paused)return;if(e.key===' '&&mode!=='title'&&mode!=='ticket'&&mode!=='end'){e.preventDefault();if(!e.repeat)jump();return}const k=e.key.toLowerCase();if(k.startsWith('arrow'))e.preventDefault();keys[k]=true;if(k==='e')use()});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
-for(const b of document.querySelectorAll('#stick button')){const k=b.dataset.k;
+for(const b of document.querySelectorAll('#stick button[data-k]')){const k=b.dataset.k;
   b.onpointerdown=()=>keys[k]=true;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[k]=false}
 let drag;const cv=R.domElement;
 cv.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)};
@@ -365,12 +694,43 @@ cv.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;yaw+=(e.clientX-drag
 cv.onpointerup=cv.onpointercancel=()=>drag=null;
 
 const tmp=new T.Vector3();
+// Tony follows the path you actually walked, eases in and out, and turns smoothly
+const trail=[],was=new T.Vector2();let botSpeed=0,headTurn=0,stillFor=0;
+const turnTo=(from,to,k)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*k;
+function follow(dt){
+  const moved=Math.hypot(pos.x-was.x,pos.z-was.y);was.set(pos.x,pos.z);
+  if(moved>2){trail.length=0;botSpeed=0;stillFor=0;return}   // you went through a doorway
+  stillFor=moved>.005?0:stillFor+dt;
+  const last=trail[trail.length-1];
+  if(!last||Math.hypot(pos.x-last.x,pos.z-last.y)>.4){trail.push(new T.Vector2(pos.x,pos.z));if(trail.length>150)trail.shift()}
+  const b=bot.position,dist=Math.hypot(pos.x-b.x,pos.z-b.z),keep=warm?2.2:4;
+  let goal=null,gap=dist-keep;
+  // when you stop for a moment, a friendly robot strolls up beside you
+  if(warm&&stillFor>1.5){const x=pos.x+Math.cos(yaw)*1.5-Math.sin(yaw)*1.7,z=pos.z-Math.sin(yaw)*1.5-Math.cos(yaw)*1.7;
+    if(walkable(x,z)&&dist<4.5){goal={x,y:z};gap=Math.hypot(x-b.x,z-b.z);trail.length=0}}
+  if(!goal&&gap>0){
+    while(trail.length>1&&Math.hypot(trail[0].x-b.x,trail[0].y-b.z)<.5)trail.shift();
+    if(dist<keep+1)trail.splice(0,trail.length-1);
+    goal=trail[0]}
+  const want=goal&&gap>.15?Math.min(warm?5:4.4,.6+gap*1.8):0;
+  botSpeed+=(want-botSpeed)*Math.min(1,dt*4);
+  let heading=null;
+  if(goal&&botSpeed>.05){const dx=goal.x-b.x,dz=goal.y-b.z,d=Math.hypot(dx,dz);
+    if(d>.05){const k=Math.min(d,botSpeed*dt)/d;b.x+=dx*k;b.z+=dz*k;if(botSpeed>.3)heading=Math.atan2(dx,dz)}}
+  else if(dist<1.1){const x=b.x+(b.x-pos.x)/(dist||1)*dt*2,z=b.z+(b.z-pos.z)/(dist||1)*dt*2;if(walkable(x,z)){b.x=x;b.z=z}}
+  if(dist>18){const p=trail[Math.max(0,trail.length-8)];if(p){b.x=p.x;b.z=p.y}}
+  b.y+=(0-b.y)*Math.min(1,dt*3);
+  const toYou=Math.atan2(pos.x-b.x,pos.z-b.z);
+  bot.rotation.set(0,turnTo(bot.rotation.y,heading===null?toYou:heading,Math.min(1,dt*(heading===null?3:8))),0);
+  const look=Math.atan2(Math.sin(toYou-bot.rotation.y),Math.cos(toYou-bot.rotation.y));
+  headTurn+=((Math.abs(look)>2.2?0:Math.max(-1.1,Math.min(1.1,look)))-headTurn)*Math.min(1,dt*5);
+}
 function walkBot(target,dt,v){const dx=target.x-bot.position.x,dz=target.z-bot.position.z,d=Math.hypot(dx,dz);
   if(d>.05){const s=Math.min(d,v*dt);bot.position.x+=dx/d*s;bot.position.z+=dz/d*s}
   bot.position.y+=(0-bot.position.y)*Math.min(1,dt*3);return d}
 
 function step(dt){
-  clock+=dt;t+=dt;
+  clock+=dt;t+=dt;skyStep(dt);rainStep(dt);dogStep(dt);chuteStep(dt);sfxStep(dt);
   if(mode!=='title'){
     // arrow keys look around
     yaw+=((keys.arrowleft?1:0)-(keys.arrowright?1:0))*1.8*dt;
@@ -391,56 +751,86 @@ function step(dt){
       tmp.set(pos.x,0,pos.z);const d=Math.hypot(pos.x-bot.position.x,pos.z-bot.position.z);
       if(d>1.9)walkBot(tmp,dt,2.2);else{bot.position.y=0;mode='ticket';t=0;$('tk').hidden=false;say('');goal('')}
     }
-    if(mode==='repair'||mode==='lit'||mode==='explore'){
-      if(warm){tmp.set(pos.x+Math.cos(yaw)*1.5-Math.sin(yaw)*1.5,0,pos.z-Math.sin(yaw)*1.5-Math.cos(yaw)*1.5);walkBot(tmp,dt,3.2)}
-      else{tmp.set(8,0,-8);walkBot(tmp,dt,2);eye.emissiveIntensity=Math.random()<.04?0:1.4}
+    if(mode==='repair'||mode==='lit'||mode==='explore'||['climb','perch','zip','qte'].includes(mode)){
+      if(mode==='repair'||mode==='lit'){follow(dt);if(!warm)eye.emissiveIntensity=Math.random()<.04?0:1.4}
     }
     if(mode==='lit'){
       powered=Math.min(1,powered+dt/4);sky.forEach((m,i)=>m.emissiveIntensity=powered>i/sky.length?1:0);
       if(t>5){mode='explore';open=true;for(const m of memories)m.o.visible=true;objective();
         tell(warm?'"The gate is open," says the robot. "Twenty-nine more to fix. Stay close."':'Far off, the gate grinds open. The robot goes on ahead without you.')}
     }
-    if(mode==='explore'){
-      cool-=dt;
-      if(warm){tmp.set(pos.x+Math.cos(yaw)*1.5-Math.sin(yaw)*1.5,0,pos.z-Math.sin(yaw)*1.5-Math.cos(yaw)*1.5);walkBot(tmp,dt,3.4)}
-      else{tmp.set(1.6,0,-25);walkBot(tmp,dt,2)}
-      for(const m of memories)if(!m.got&&m.o.visible&&Math.hypot(pos.x-m.o.position.x,pos.z-m.o.position.z)<1.6){m.got=true;m.o.visible=false;found++;tone(1046,1.5,.12,'sine');tell(m.text,8);objective()}
-      if(cool<=0&&!dim&&solved()&&Math.hypot(pos.x,pos.z+52.5)<2)travel(true);
-      else if(cool<=0&&dim&&Math.hypot(pos.x-DIM,pos.z-10.5)<1.8)travel(false);
-      if(found===3&&!dim&&visited&&sayTimer<=0){mode='end';$('end').hidden=false;goal('');say('');
-        $('endtext').textContent=(warm?'The robot takes your hand. ':'The robot finally turns to face you. ')+'"Now you remember," it says. "You did not get lost here. You built this place, and you asked us to wait."'}
+        if(mode==='climb'){
+      const up=(keys.w?1:0)-(keys.s?1:0);lift=Math.max(0,Math.min(9,lift+up*2.4*dt));
+      if(up&&Math.random()<.08)tone(180+lift*18,.12,.05,'square');
+      if(lift>=9){mode='perch';perched=true;pos.set(MOON-8.4,1.7,-2.8);yaw=-1.9;pitch=-.22;objective()}
     }
-    if(mode==='ride'||mode==='approach'||mode==='repair'||mode==='lit'||mode==='explore'){
+    if(mode==='zip'){
+      zipT+=dt;
+      if(zipT<3.2){const k=(zipT/3.2)**1.6;trolley.position.set(zipFrom[0]+(zipTo[0]-zipFrom[0])*k,zipFrom[1]+(zipTo[1]-zipFrom[1])*k,zipFrom[2]+(zipTo[2]-zipFrom[2])*k);
+        pos.set(trolley.position.x,1.7,trolley.position.z);lift=trolley.position.y-2.4;yaw=-1.9;pitch=-.18}
+      else{const k=Math.min(1,(zipT-3.2)/2.2);trolley.position.set(...zipFrom);
+        pos.set(ROOM-12+12*k,1.7,6);lift=4.6*(1-k*k);yaw=-Math.PI/2*(1-k*k);pitch=-.25*(1-k);
+        if(k===1)landInRoom()}
+    }
+    if(mode==='explore'){
+      for(const [list,isShard] of[[cells,false],[shards,true]])for(const c of list)
+        if(!c.got&&c.o.visible&&(isShard?inTent:ch===1)&&Math.hypot(pos.x-c.o.position.x,pos.z-c.o.position.z)<1.6&&Math.abs(1.7+hop-c.o.position.y)<1.3){
+          c.got=true;c.o.visible=false;tone(isShard?1318:988,1.4,.12,'sine');objective();
+          tell(count(list)<3?(isShard?'A balloon. Someone wrote your name on it.':'A fuse, still warm.'):isShard?'"All three," says Tony. "But the way out is bricked up. Find the TNT and a lighter."':'"That is all of them," says Tony. "To the Big Top."',6)}
+      cool-=dt;
+      if(inTent&&zipped&&count(shards)===3){
+        if(!hasTnt){tnt.visible=true;if(Math.hypot(pos.x-tnt.position.x,pos.z-tnt.position.z)<1.6){hasTnt=true;tnt.visible=false;tone(660,1,.12,'sine');tell('A bundle of old TNT.',4);objective()}}
+        if(!hasLighter){lighter.visible=true;if(Math.hypot(pos.x-lighter.position.x,pos.z-lighter.position.z)<1.6){hasLighter=true;lighter.visible=false;tone(880,1,.12,'sine');tell('A brass lighter. It still sparks.',4);objective()}}
+      }
+      if(fuse){fuse=Math.max(0,fuse-dt);spark.position.y=.4+fuse*.14;spark.scale.setScalar(.6+Math.random());if(Math.random()<.4)tone(1500+Math.random()*900,.05,.03,'square');if(!fuse)explode()}
+      if(inTent&&zipped&&blown&&pos.z<-14)enterRuin();
+      if(!chute)follow(dt);
+      for(const m of memories)if(!m.got&&m.o.visible&&Math.hypot(pos.x-m.o.position.x,pos.z-m.o.position.z)<1.6){m.got=true;m.o.visible=false;found++;tone(1046,1.5,.12,'sine');tell(m.text,8);objective()}
+      if(cool<=0&&!dim&&!inTent&&solved()&&Math.hypot(pos.x,pos.z+52.5)<2)travel(true);
+      else if(cool<=0&&dim&&Math.hypot(pos.x-DIM,pos.z-10.5)<1.8)travel(false);
+      if(!ch&&found===3&&!dim&&visited&&sayTimer<=0)startTwo();
+    }
+    if(mode==='ride'||mode==='approach'||mode==='repair'||mode==='lit'||mode==='explore'||['climb','perch','zip','qte','fall'].includes(mode)){
       if(mode!=='ride')spin.rotation.y+=dt*.12;
       horses.forEach((h,i)=>h.h.position.y=Math.sin(clock*1.6+i*1.6)*.25);
-      nextNote-=dt;if(nextNote<=0){const f=tune[dim?tune.length-1-note++%tune.length:note++%tune.length];if(f)tone(f*.985,1.1,.045,'triangle',true);nextNote=.46}
+      if(chute&&chasing&&!across){beatT-=dt;if(beatT<=0){beatT+=.14;if(beatT<0)beatT=.14;const i=beat++%16;
+          tone([110,110,220,110,131,110,220,147,104,104,208,104,123,104,156,165][i],.13,.11,'sawtooth',true);
+          if(i%4===0)tone(55,.22,.3,'sine',true);if(i%4===2)tone(1760,.05,.025,'square',true);
+          const hi=[440,0,0,523,0,0,494,0,415,0,0,440,0,659,622,0][i];if(hi)tone(hi,.2,.05,'square',true)}nextNote=.6}
+      else nextNote-=dt;if(!(chute&&chasing&&!across)&&nextNote<=0){const f=tune[dim?tune.length-1-note++%tune.length:note++%tune.length];if(f)tone(f*.985,1.1,.045,'triangle',true);nextNote=.46}
     }
     crank.rotation.z+=(-turns*Math.PI*2-crank.rotation.z)*Math.min(1,dt*4);
     wheel.rotation.z+=dt*.15*powered;
     animateBot(dt);
     // head follows you
-    if(bot.visible&&mode!=='ride'){bot.lookAt(pos.x,bot.getWorldPosition(tmp).y,pos.z)}
+    if(bot.visible&&!['ride','repair','lit','explore'].includes(mode)){bot.lookAt(pos.x,bot.getWorldPosition(tmp).y,pos.z)}
 
-    if(!['wake','ride','approach','ticket','end'].includes(mode)){
-      const f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0),v=4.2*dt/(f&&s?1.41:1);
+    if(!['wake','ride','approach','ticket','climb','perch','zip','qte','fall','end'].includes(mode)){
+      const f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0),v=(sprinting()?7.6:4.2)*dt/(f&&s?1.41:1);
       const nx=pos.x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*v,nz=pos.z+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
       if(walkable(nx,pos.z))pos.x=nx;if(walkable(pos.x,nz))pos.z=nz;
+      if(chute)lift=floorY(pos.z);
     }
   }
-  const crankOn=mode==='repair'&&near(),mirrorOn=nearMirror()&&!solved();$('use').hidden=!(crankOn||mirrorOn);
+  const crankOn=mode==='repair'&&near(),mirrorOn=nearMirror()&&!solved();const dogOn=nearDog(),rocketOn=rocketReady(),wallOn=wallReady(),ladderOn=nearLadder(),zipOn=mode==='perch';$('use').hidden=!(crankOn||mirrorOn||rocketOn||wallOn||ladderOn||zipOn||dogOn);
+  flash.intensity*=Math.max(0,1-dt*3);
+  for(const r of rubble)if(r.o.visible){r.v.y-=12*dt;r.o.position.addScaledVector(r.v,dt);r.o.rotation.x+=r.v.z*dt;r.o.rotation.z+=r.v.x*dt;
+    if(r.o.position.y<.15){r.o.position.y=.15;r.v.set(0,0,0)}}if(rocketOn)$('use').textContent='Press E to go in';if(wallOn)$('use').textContent='Press E to light the TNT';if(ladderOn)$('use').textContent='Press E to climb the ladder';if(zipOn)$('use').textContent='Press E to grab the zipline';if(dogOn)$('use').textContent='Press E to help the dog';
+  for(const c of[...cells,...shards])c.o.rotation.y+=dt*2;
   if(crankOn)$('use').textContent=hint+'urn the crank ('+turns+'/3)';else if(mirrorOn)$('use').textContent=hint+'urn the mirror';
   if(sayTimer>0){sayTimer-=dt;if(sayTimer<=0)say('')}
-  if(open)gate.position.y+=(3.6-gate.position.y)*Math.min(1,dt*.8);
+  if(open)for(const l of gateLeaves)l.p.rotation.y+=(-l.sx*1.75-l.p.rotation.y)*Math.min(1,dt*.9);moveDoors(dt);
   for(const m of mirrors){m.g.rotation.y+=(m.turn*Math.PI/4-m.g.rotation.y)*Math.min(1,dt*8);m.lamp.emissive.set(m.at===m.goalStep?0x33ff66:0xff3333)}
   portalMat.emissiveIntensity=solved()?.55+Math.sin(clock*3)*.15:0;
   memories.forEach((m,i)=>{m.o.rotation.y+=dt;m.o.position.y=1.2+Math.sin(clock*2+i)*.15});
   flip.rotation.y+=dt*.2;doors.forEach((d,i)=>d.position.y=3+i%3*2+Math.sin(clock+i)*.6);
   // wake: rise from lying down
   const rise=mode==='title'?0:mode==='wake'?Math.min(1,t/4):1;
-  if(rising||hop){hop+=rising*dt;rising-=13*dt;if(hop<=0){hop=0;rising=0}}
-  cam.position.set(pos.x,.8+.9*rise+hop,pos.z);cam.rotation.set(pitch+(1-rise)*.9,yaw,(1-rise)*.35);
+  if(rising||hop){const was=hop;hop+=rising*dt;rising-=13*dt;if(hop<=0&&(!chute||(was>-.3&&supported(pos.x,pos.z)))){hop=0;rising=0}}
+  if(shake>0)shake-=dt;const q=shake>0?shake*.18:0;
+  cam.position.set(pos.x+(Math.random()-.5)*q,.8+.9*rise+lift+hop+(chute?pos.y-1.7:0)+(Math.random()-.5)*q,pos.z);cam.rotation.set(pitch+(1-rise)*.9,yaw,(1-rise)*.35);
 }
-scene.traverse(o=>{if(o.isMesh&&o!==ground&&!o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true}});
+scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&!o.userData.noShadow&&o!==ground&&!o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true}});
 composer=new T.EffectComposer(R);composer.addPass(new T.RenderPass(scene,cam));
 bloom=new T.UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.75,.55,.7);composer.addPass(bloom);size();
 // saving: kept in this browser only
@@ -449,7 +839,7 @@ function saveGame(){try{
   if(mode==='end'){localStorage.removeItem(SAVE);return}
   if(!['ticket','repair','lit','explore'].includes(mode))return;
   localStorage.setItem(SAVE,JSON.stringify({mode,warm,turns,visited,dim,yaw,pitch,x:pos.x,z:pos.z,bx:bot.position.x,bz:bot.position.z,
-    spin:spin.rotation.y,got:memories.map(m=>m.got),mirrors:mirrors.map(m=>m.at)}))}catch(e){}}
+    spin:spin.rotation.y,dayTime,rainNight,ch,inTent,hasTnt,hasLighter,blown,zipped,ruin,dogSaved,chute,canSprint,across,cells:cells.map(c=>c.got),shards:shards.map(c=>c.got),got:memories.map(m=>m.got),mirrors:mirrors.map(m=>m.at)}))}catch(e){}}
 function loadSave(){try{const d=JSON.parse(localStorage.getItem(SAVE));return d&&d.mode&&Array.isArray(d.got)&&Array.isArray(d.mirrors)?d:null}catch(e){return null}}
 function restore(d){
   mode=d.mode;t=0;warm=d.warm;turns=d.turns;visited=d.visited;dim=d.dim;yaw=d.yaw;pitch=d.pitch;pos.set(d.x,1.7,d.z);cool=2;
@@ -463,7 +853,18 @@ function restore(d){
   memories.forEach((m,i)=>m.got=d.got[i]);found=d.got.filter(Boolean).length;
   if(mode==='repair')goal('Find the breaker box at the edge of the plaza and crank it');
   if(mode==='lit')goal('Look up');
-  if(mode==='explore'){open=true;powered=1;gate.position.y=3.6;for(const m of sky)m.emissiveIntensity=1;for(const m of memories)m.o.visible=!m.got;objective()}
+  if(mode==='explore'){open=true;powered=1;for(const l of gateLeaves)l.p.rotation.y=-l.sx*1.75;for(const m of sky)m.emissiveIntensity=1;for(const m of memories)m.o.visible=!m.got;objective()}
+  dayTime=d.dayTime||0;if(typeof d.rainNight==='boolean')rainNight=d.rainNight;wasNight=!(dayTime/CYCLE>.5&&dayTime/CYCLE<.95);
+  ch=d.ch||0;inTent=!!d.inTent;
+  cells.forEach((c,i)=>{c.got=!!(d.cells&&d.cells[i]);c.o.visible=ch>0&&!c.got});shards.forEach((c,i)=>{c.got=!!(d.shards&&d.shards[i]);c.o.visible=!c.got});
+  if(inTent){scene.background.set(0x160a0c);scene.fog.color.copy(scene.background);scene.fog.density=.016}
+  hasTnt=!!d.hasTnt;hasLighter=!!d.hasLighter;blown=!!d.blown;placeWall();
+  zipped=inTent&&!!(d.zipped||hasTnt||shards.some(c=>c.got));perched=false;lift=0;
+  if(zipped&&!d.zipped){pos.set(ROOM,1.7,6);bot.position.set(ROOM+2,0,7)}
+  ruin=!!d.ruin;dogSaved=!!d.dogSaved;saveT=0;skyTo(ruin?RUIN:0);
+  leaveChute();dogHome();canSprint=!!d.canSprint;across=false;
+  if(d.chute){enterChute(d.across?LEDGE-4:d.z<-75?-75:0);return}
+  if(ch&&mode==='explore')objective();
   if(dim){scene.background.set(0x5a2a55);scene.fog.color.copy(scene.background)}
 }
 const fresh=$('go').onclick;
@@ -476,18 +877,32 @@ setInterval(saveGame,1000);
 function quest(){
   if(mode==='repair')return{x:-11,z:-2,name:'the breaker box',act:'Press E to crank it.'};
   if(mode!=='explore')return null;
+  if(ruin&&dogSaved)return saveT>7?{x:RUIN+TRAPX,z:TRAPZ,name:'the dog',act:'Stay with him.'}:null;
+  if(ruin)return {x:RUIN,z:-4.4,name:'the dog',act:'Press E to help him.'};
+  if(ch&&inTent&&!zipped)return{x:MOON-9,z:-1.8,name:'the ladder',act:'Press E to climb.'};
+  if(ch&&inTent&&count(shards)===3){
+    const to=(g,name,act)=>({x:g.position.x,z:g.position.z,name,act});
+    if(!hasTnt)return to(tnt,'the TNT','Walk into it.');
+    if(!hasLighter)return to(lighter,'a lighter','Walk into it.');
+    if(blown)return{x:ROOM,z:-15,name:'the way out',act:'Walk through.'};
+    return fuse?null:{x:ROOM,z:-12.4,name:'the gold wall',act:'Press E to light the TNT.'}}
+  if(ch){const list=inTent?shards:cells,c=list.find(c=>!c.got);
+    if(c)return{x:c.o.position.x,z:c.o.position.z,name:inTent?'a balloon':'a fuse',act:inTent&&!touch?'Jump with Space.':'Walk into it.'};
+    return{x:inTent?MOON:17.5,z:inTent?-15:-3,name:inTent?'the exit':'the Big Top',act:inTent?'Press E to leave.':'Press E to go in.'}}
   const [a,b,c]=memories,at=(m,name)=>({x:m.o.position.x,z:m.o.position.z,name,act:'Walk into it.'});
   if(dim)return c.got?{x:DIM,z:11,name:'the blue doorway home',act:'Step through.'}:at(c,'the memory under the carousel');
   if(!a.got)return at(a,'a memory by the ticket booth');
   if(!b.got)return at(b,'a memory past the gate');
   const m=mirrors.find(m=>m.at!==m.goalStep);
   if(m)return{x:m.g.position.x,z:m.g.position.z,name:'a mirror with a red light',act:'Press E until it turns green.'};
-  if(!visited||!c.got)return{x:0,z:-53,name:'the glowing mirror',act:'Step through.'};
+  if(!visited||!c.got)return{x:0,z:-53,name:'the Mirror House door',act:'Step through.'};
   return null}
 function directions(){
+  if(chute){if(mode!=='explore')return'';
+    return'Tony: "'+(across?'We made it. Head for the light.':pos.z<EDGE+22?'The floor is gone! '+(touch?'Tap ⤒':'Press Space')+' to jump across.':canSprint?'Run! '+(touch?'Hold »!':'Hold Q!'):'Do you hear that?')+'"'}
   const q=quest();if(!q)return'';
   let x=q.x,z=q.z,via='';
-  if(!dim){
+  if(!dim&&!inTent&&!ruin){
     if((z<-24&&pos.z>-22)||(z>-22&&pos.z<-24)){x=0;z=pos.z>-22?-24:-21;via=' Go through the gate.'}
     // if the carousel is in the way, aim around it
     const dx=x-pos.x,dz=z-pos.z,k=Math.max(0,Math.min(1,-(pos.x*dx+pos.z*dz)/(dx*dx+dz*dz||1)));
@@ -495,10 +910,10 @@ function directions(){
       const here=Math.atan2(pos.x,pos.z),turn=Math.atan2(Math.sin(Math.atan2(x,z)-here),Math.cos(Math.atan2(x,z)-here)),next=here+(turn<0?-.8:.8);
       x=Math.sin(next)*10;z=Math.cos(next)*10;via=' Go around the carousel'+(via?', then through the gate.':' first.')}
   }
-  if(Math.hypot(q.x-pos.x,q.z-pos.z)<2.2)return'Robot: "Right here. '+q.act+'"';
+  if(Math.hypot(q.x-pos.x,q.z-pos.z)<2.2)return(ch?'Tony':'Robot')+': "Right here. '+q.act+'"';
   const dx=x-pos.x,dz=z-pos.z,ang=Math.atan2(dx*Math.cos(yaw)-dz*Math.sin(yaw),-dx*Math.sin(yaw)-dz*Math.cos(yaw))*180/Math.PI,side=ang>0?'right':'left',w=Math.abs(ang);
   const where=w<25?'straight ahead':w<70?'ahead, to your '+side:w<135?'to your '+side:'behind you';
-  return'Robot: "'+(warm?'This way. ':'Listen once. ')+q.name[0].toUpperCase()+q.name.slice(1)+' is '+where+'.'+via+'"'}
+  return(ch?'Tony':'Robot')+': "'+(warm?'This way. ':'Listen once. ')+q.name[0].toUpperCase()+q.name.slice(1)+' is '+where+'.'+via+'"'}
 setInterval(()=>{$('guide').textContent=paused?'':directions()},250);
 // questions and bug reports, saved to the game's database
 let wasPaused=false,sending=false;
@@ -525,9 +940,89 @@ $('repsend').onclick=async()=>{
   }catch(e){out.textContent="That didn't send. Your text is still here, so you can try again later."}
   sending=false};
 addEventListener('keydown',e=>{
+  if(mode==='qte'&&!paused&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();stopChallenge();return}
   if(!$('rep').hidden){e.stopImmediatePropagation();if(e.key==='Escape'){e.preventDefault();report(false)}return}
   if(e.key.toLowerCase()==='t'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&$('quit').hidden){e.preventDefault();e.stopImmediatePropagation();report(true)}
 },true);
+// rain, only where there is open sky: not in the tent, the backstage room or under the carousel roof
+const DROPS=2600,drops=new Float32Array(DROPS*3),streaks=new Float32Array(DROPS*6);
+for(let i=0;i<DROPS;i++)drops.set([Math.random()*36-18,Math.random()*16,Math.random()*36-18],i*3);
+const rainGeo=new T.BufferGeometry();rainGeo.setAttribute('position',new T.BufferAttribute(streaks,3));
+const rain=new T.LineSegments(rainGeo,new T.LineBasicMaterial({color:0x9fb4e0,transparent:true,opacity:.38}));
+rain.frustumCulled=false;scene.add(rain);
+const wrap=(v,c)=>c+((((v-c+18)%36)+36)%36)-18;
+let patter;
+// every roof that keeps the rain off: [x, z, radius, height of its peak]
+const roofs=[[0,0,6.7,7.2],[13,9,1.9,3.8],[-13,11,1.9,3.8],[12,-12,1.9,3.8],[17.5,-3,2.7,5.9],[DIM,-6,6.7,13.2]];
+const sheltered=(x,y,z)=>roofs.some(([rx,rz,r,h])=>y<h&&(x-rx)*(x-rx)+(z-rz)*(z-rz)<r*r);
+function rainStep(dt){
+  const raining=!inTent&&!chute&&rainNight&&daylight<.5;rain.visible=raining;
+  if(ac&&fxBus){
+    if(!patter){const buf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+      const src=ac.createBufferSource(),low=ac.createBiquadFilter();patter=ac.createGain();patter.gain.value=0;src.buffer=buf;src.loop=true;low.type='lowpass';low.frequency.value=1800;
+      src.connect(low).connect(patter).connect(fxBus);src.start()}
+    patter.gain.setTargetAtTime(!raining||mode==='title'?0:sheltered(pos.x,1.7,pos.z)?.014:.035,ac.currentTime,.3)}
+  if(!raining)return;
+  for(let i=0;i<DROPS;i++){const j=i*3;
+    drops[j+1]-=17*dt;if(drops[j+1]<0){drops[j+1]+=16;drops[j]=pos.x+Math.random()*36-18;drops[j+2]=pos.z+Math.random()*36-18}
+    drops[j]=wrap(drops[j],pos.x);drops[j+2]=wrap(drops[j+2],pos.z);
+    const x=drops[j],y=drops[j+1],z=drops[j+2],roofed=sheltered(x,y,z);
+    streaks.set(roofed?[0,-50,0,0,-50,0]:[x,y,z,x+.04,y+.55,z],i*6)}
+  rainGeo.attributes.position.needsUpdate=true}
+// day and night: four minutes a cycle, starting at night. Each new night has a 25% chance of rain.
+const CYCLE=240;
+let dayTime=0,rainNight=Math.random()<.25,wasNight=true,daylight=0;
+const mix=(a,b,k)=>new T.Color(a).lerp(new T.Color(b),k);
+const sunBall=new T.Mesh(new T.SphereGeometry(5,24,16),new T.MeshBasicMaterial({color:0xfff0b0,fog:false}));sunBall.position.set(-45,55,-90);scene.add(sunBall);
+const smooth=(a,b,x)=>{const k=Math.max(0,Math.min(1,(x-a)/(b-a)));return k*k*(3-2*k)};
+function skyStep(dt){
+  if(mode!=='title')dayTime=(dayTime+dt)%CYCLE;
+  const p=dayTime/CYCLE;
+  daylight=smooth(.45,.55,p)-smooth(.9,1,p);
+  const night=daylight<.5;
+  if(night&&!wasNight)rainNight=Math.random()<.25;
+  wasNight=night;
+  const k=inTent||dim||chute?0:daylight;          // indoors and the other dimension keep their own light
+  if(!inTent&&!dim&&!chute){scene.background.copy(mix(0x070916,rainNight&&night?0x070916:0x8fb8de,k));scene.fog.color.copy(scene.background);scene.fog.density=.028-.017*k}
+  hemi.intensity=.22+.6*k;hemi.color.copy(mix(0x39456e,0xbfd8ff,k));hemi.groundColor.copy(mix(0x100c10,0x6a5a48,k));
+  moon.intensity=.28+.62*k;moon.color.copy(mix(0x8899ff,0xfff1d6,k));
+  R.toneMappingExposure=.95-.17*k;bloom.strength=.75-.55*k;
+  lunar.visible=nightStars.visible=!chute&&k<.5;sunBall.visible=!inTent&&!dim&&k>=.5;if(chute)hemi.intensity=.34;
+  for(const l of lamps)if(l.l.intensity>0||l.m.emissiveIntensity>0){l.l.intensity=1.6*(1-k*.9);l.m.emissiveIntensity=1-k*.8}
+}
+// sound effects, all on the effects volume slider
+let hiss,stepRun=0,botRun=0,hopWas=0,shakeWas=0,modeWas='',popWas=0,gateWas=false,chirpIn=3,thunderIn=15;
+const feet=new T.Vector2(),botFeet=new T.Vector3();
+function noise(dur,freq,vol,type='lowpass',end=freq,delay=0){if(!ac||!fxBus||vol<=0)return;
+  if(!hiss){hiss=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=hiss.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime+delay;
+  s.buffer=hiss;s.loop=true;f.type=type;f.frequency.setValueAtTime(freq,t);f.frequency.exponentialRampToValueAtTime(end,t+dur);
+  g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.02,dur/4));g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  s.connect(f).connect(g).connect(fxBus);s.start(t,Math.random());s.stop(t+dur+.05)}
+function sweep(a,b,dur,vol,type='sawtooth'){if(!ac||!fxBus||vol<=0)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+  o.type=type;o.frequency.setValueAtTime(a,t);o.frequency.linearRampToValueAtTime(b,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(fxBus);o.start(t);o.stop(t+dur)}
+function sfxStep(dt){
+  if(mode==='title')return;
+  const outside=!inTent&&!dim&&!chute,walked=Math.hypot(pos.x-feet.x,pos.z-feet.y);feet.set(pos.x,pos.z);
+  // your footsteps: wood indoors, stone outside, a splash in the rain
+  if(canPlay()&&walked<1&&hop===0){stepRun+=walked;if(stepRun>1.6){stepRun=0;noise(.11,inTent||dim?500:900,.16);if(rain.visible&&!sheltered(pos.x,1.7,pos.z))noise(.14,3500,.05,'highpass')}}
+  if(hopWas>0&&hop===0)noise(.2,280,.35);hopWas=hop;
+  // Tony's clanking feet, quieter when he is far away
+  bot.getWorldPosition(tmp);const bm=tmp.distanceTo(botFeet);botFeet.copy(tmp);
+  if(bot.visible&&bm<1&&mode!=='ride'&&bm>.004){botRun+=bm;if(botRun>.95){botRun=0;const near=Math.max(0,1-tmp.distanceTo(cam.position)/14);sweep(420+Math.random()*90,180,.07,.05*near,'square');noise(.05,2400,.05*near,'bandpass')}}
+  // doors creak and tent flaps rustle
+  for(const d of doorList){const on=d.want()>.5;if(d.on!==undefined&&on!==d.on){d.g.getWorldPosition(worldPos);if(within(worldPos.x,worldPos.z,14)){sweep(on?95:150,on?170:80,.9,.07);noise(.9,700,.05,'bandpass',1300);if(!on)noise(.2,300,.25,'lowpass',200,.85)}}d.on=on}
+  for(const f of flaps){const on=f.a>.15;if(f.on!==undefined&&on!==f.on&&f.sx>0)noise(.6,on?600:1400,.1,'bandpass',on?1500:500);f.on=on}
+  if(open&&!gateWas&&mode==='explore'&&t<1){sweep(70,130,2.2,.1);noise(2.2,1100,.06,'bandpass',600)}gateWas=open;
+  if(mode!==modeWas){if(mode==='zip')noise(3.3,400,.2,'bandpass',2600);if(modeWas==='zip'&&mode==='explore')noise(.3,240,.45);modeWas=mode}
+  if(shake>0&&shakeWas<=0){noise(2.4,1800,.9,'lowpass',60);noise(.35,3000,.5,'highpass');noise(1.6,400,.4,'lowpass',80,.3)}shakeWas=shake;
+  const pops=count(shards);if(pops===popWas+1&&inTent)noise(.08,2200,.4,'highpass');popWas=pops;
+  // crickets at night, birds by day, thunder on rainy nights
+  if(outside){chirpIn-=dt;if(chirpIn<=0){chirpIn=1.5+Math.random()*3;
+      if(daylight>.5){const f=2200+Math.random()*900;sweep(f,f*1.35,.12,.03,'sine');setTimeout(()=>{if(!paused)sweep(f*1.2,f,.1,.025,'sine')},150)}
+      else if(!rain.visible)for(let i=0;i<3;i++)noise(.04,4600,.035,'bandpass',4600,i*.07)}
+    if(rain.visible){thunderIn-=dt;if(thunderIn<=0){thunderIn=18+Math.random()*25;noise(3,350,.35,'lowpass',50)}}}
+}
 let last=performance.now();
 R.setAnimationLoop(now=>{const dt=Math.min(.05,(now-last)/1000);last=now;if(!paused)step(dt);$('leave').hidden=mode==='title';$('volbtn').hidden=mode==='title';$('jump').hidden=!canPlay();composer.render()});
 </script>
