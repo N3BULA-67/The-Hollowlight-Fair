@@ -140,6 +140,11 @@ ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;
 
 // bench where you wake
 for(const [y,z,h,d] of [[.45,17,.1,.7],[.85,17.35,.6,.08]]) mesh(box(2.4,h,d),surface('hardwood2',1,.3,{color:0x8a6a58}),0,y,z);
+// iron legs, back posts that hold up the backrest, and armrests
+{const iron=mat(0x262a36);iron.metalness=.8;iron.roughness=.4;
+  for(const x of[-1.05,1.05]){mesh(box(.1,.4,.1),iron,x,.2,16.74);mesh(box(.1,1.12,.1),iron,x,.56,17.38);
+    mesh(box(.08,.08,.62),iron,x,.14,17.06);mesh(box(.08,.22,.08),iron,x*1.11,.6,16.74);mesh(box(.14,.07,.74),iron,x*1.11,.73,17.03)}
+  mesh(box(2.1,.06,.06),iron,0,.14,17.06)}
 
 // lamps
 const lamps=[];
