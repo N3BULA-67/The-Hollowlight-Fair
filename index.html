@@ -385,7 +385,13 @@ for(let tier=0;tier<3;tier++)for(let i=0;i<56;i++){const a=i/56*6.283,r=16.6+tie
 for(let i=0;i<24;i++){const a=i/24*6.283;mesh(ball(.16),glow(0xffd27a,1.6),Math.sin(a)*19.4,7.5,Math.cos(a)*19.4,big)}
 for(const [x,z,c] of[[0,0,0xfff2dd],[-10,8,0xff8866],[10,-8,0x88aaff]]){const l=new T.PointLight(c,.32,32);l.position.set(MOON+x,9,z);scene.add(l)}
 const orb=(geo,c,x,y,z)=>{const o=mesh(geo,glow(c,1.3),x,y,z);o.visible=false;return{o,got:false}};
-const cells=[[-17,8],[8,18],[0,-48]].map(([x,z])=>orb(cyl(.18,.18,.6,12),0x66ffaa,x,1.1,z));
+// what you need to build the zipline: a coil of cable and an iron hook
+const cells=[[-17,8],[0,-48]].map(([x,z],i)=>{const o=new T.Group();o.position.set(x,1.1,z);o.visible=false;scene.add(o);const m=mat(i?0xc9ccd4:0x8a7a55,i?0xffa030:0x33ff88,.22);
+  if(!i){for(let k=0;k<5;k++)mesh(new T.TorusGeometry(.34-(k%2)*.03,.035,8,32),m,0,k*.05-.1,0,o).rotation.x=Math.PI/2+(k-2)*.04;
+    limb(o,m,[.33,.1,0],[.55,-.12,.1],.035,.035)}
+  else{mesh(new T.TorusGeometry(.22,.055,10,32,Math.PI*1.45),m,0,-.12,0,o).rotation.z=Math.PI*.9;
+    limb(o,m,[.19,-.01,0],[0,.42,0],.055,.055);mesh(new T.TorusGeometry(.09,.035,8,20),m,0,.5,0,o);mesh(new T.ConeGeometry(.055,.16,8),m,-.21,-.12,0,o)}
+  return{o,got:false}});
 const touch=matchMedia('(pointer:coarse)').matches;
 const shards=[[-9,4,0xff4455],[10,-4,0x44aaff],[2,-10,0xffcc33]].map(([x,z,c])=>{const b=orb(ball(.42),c,ROOM+x,touch?1.7:3.1,z);b.o.scale.y=1.25;b.o.material.emissiveIntensity=1.1;
   mesh(cyl(.008,.008,1,4),brass,0,-.85,0,b.o);b.o.visible=true;return b});
@@ -396,9 +402,9 @@ for(const x of[-.35,.35])mesh(cyl(.05,.05,10,8),brass,x,5,0,ladder);
 for(let y=.35;y<9.6;y+=.42)mesh(cyl(.035,.035,.7,8),doorWood,0,y,0,ladder).rotation.z=Math.PI/2;
 function cable(a,b){const A=new T.Vector3(...a),d=new T.Vector3(...b).sub(A),o=mesh(cyl(.035,.035,d.length(),6),brass);
   o.position.copy(A).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o}
-const zipFrom=[MOON-8.4,11.4,-2.8],zipTo=[MOON+18.3,6.5,6.2];cable(zipFrom,zipTo);
+const zipFrom=[MOON-8.4,11.4,-2.8],zipTo=[MOON+18.3,6.5,6.2];zipCable=cable(zipFrom,zipTo);zipCable.visible=false;
 mesh(box(.3,3.4,3),mat(0x050203),MOON+18.7,6,6.35).rotation.y=-.33;
-const trolley=new T.Group();trolley.position.set(...zipFrom);scene.add(trolley);
+const trolley=new T.Group();trolley.position.set(...zipFrom);trolley.visible=false;scene.add(trolley);
 mesh(ball(.14),brass,0,0,0,trolley);for(const z of[-.3,.3])mesh(cyl(.025,.025,.6,6),brass,0,-.3,z/2,trolley).rotation.x=-z;
 mesh(cyl(.05,.05,.8,8),mat(0xb8323f),0,-.6,0,trolley).rotation.x=Math.PI/2;
 // the backstage room
@@ -563,7 +569,7 @@ const walkable=(x,z)=>{if(!chute&&!ruin&&!inTent&&!dim&&bumps(x,z))return false;
   return Math.abs(x-ROOM)<13&&z<12.2&&((z>-12.4)||(blown&&Math.abs(x-ROOM)<2.5))}if(dim)return Math.hypot(x-DIM,z)<13;const d=Math.hypot(x,z);
   return(d>=7&&d<=22&&Math.hypot(x-17.5,z+3)>1.8)||(open&&((Math.abs(x)<2.3&&z<-19&&z>-41)||Math.hypot(x,z+46)<10))};
 const count=a=>a.filter(c=>c.got).length;
-const rocketReady=()=>mode==='explore'&&!inTent&&ch===1&&!dim&&count(cells)===3&&Math.hypot(pos.x-17.5,pos.z+3)<4;
+const rocketReady=()=>mode==='explore'&&!inTent&&ch===1&&!dim&&count(cells)===2&&Math.hypot(pos.x-17.5,pos.z+3)<4;
 const wallReady=()=>mode==='explore'&&inTent&&hasTnt&&hasLighter&&!blown&&!fuse&&Math.hypot(pos.x-ROOM,pos.z+12.4)<3;
 function placeWall(){wall.visible=!blown;for(const r of rubble)r.o.visible=false}
 function explode(){blown=true;fuse=0;spark.visible=false;tnt.visible=false;wall.visible=false;flash.intensity=8;shake=1.2;
@@ -676,20 +682,22 @@ function chuteStep(dt){
 function finish(){mode='end';$('end').hidden=false;goal('');say('');$('qte').hidden=true;
   $('fade').style.opacity=0;$('endtext').textContent='You step into the light. Behind you, the boulder sits stuck at the edge. The dog licks your hand. '+(warm?'Tony kneels to pat him. ':'For once, Tony comes close, to pat him. ')+'"Someone else waited all this time," he says. Seven dark worlds of the fair are still out there.'}
 function startTwo(){ch=1;for(const c of cells)c.o.visible=!c.got;objective();
-  tell((warm?'"Now you remember," it says. "My name is Tony. You gave it to me."':'"Now you remember," it says. "My name is Tony. You never asked."')+' "The Big Top is still waiting. It needs three fuses."',12)}
-function goMoon(to){leaveChute();dogHome();ruin=false;inTent=to;zipped=false;perched=false;lift=0;hop=0;rising=0;cool=2;
+  tell((warm?'"Now you remember," it says. "My name is Tony. You gave it to me."':'"Now you remember," it says. "My name is Tony. You never asked."')+' "The Big Top is still waiting. We will need a zipline and a hook."',12)}
+function goMoon(to){rig(false);leaveChute();dogHome();ruin=false;inTent=to;zipped=false;perched=false;lift=0;hop=0;rising=0;cool=2;
   scene.background.set(to?0x160a0c:0x070916);scene.fog.color.copy(scene.background);scene.fog.density=to?.016:.028;
   pos.set(to?MOON:15,1.7,to?12:0);yaw=to?0:Math.PI/2;pitch=to?.12:0;
   bot.position.set(pos.x+(warm?1.8:-3),0,pos.z+(to?2:1.5));
-  if(to){ch=2;tell('The Big Top. Across the ring, a ladder climbs to a zipline.',9);objective()}}
+  if(to){ch=2;tell('The Big Top. Across the ring, a ladder climbs high above it.',9);objective()}}
 const nearMirror=()=>mode==='explore'&&!dim&&!inTent&&mirrors.find(m=>Math.hypot(pos.x-m.g.position.x,pos.z-m.g.position.z)<2.2);
 const solved=()=>mirrors.every(m=>m.at===m.goalStep);
 const nearLadder=()=>mode==='explore'&&inTent&&!zipped&&!perched&&Math.hypot(pos.x-MOON+9,pos.z+1.8)<2;
 function startClimb(){mode='climb';pos.set(MOON-9,1.7,-1.8);yaw=0;pitch=.45;hop=0;rising=0;goal('Hold W to climb');say('')}
+function rig(on){zipCable.visible=trolley.visible=on;if(!on)return;objective();noise(.5,2600,.25,'bandpass',900);tone(880,.6,.12,'sine');
+  tell('You clip the hook on and stretch the zipline across the ring.',5)}
 function startZip(){mode='zip';zipT=0;perched=false;bot.visible=false;goal('');tell('Hold on!',3);tone(520,1.5,.12,'sawtooth')}
 function landInRoom(){mode='explore';zipped=true;lift=0;cool=2;pos.set(ROOM,1.7,6);yaw=0;pitch=0;bot.visible=true;bot.position.set(ROOM+(warm?1.8:-3),0,7);objective();
   tell('You drop into a backstage room. '+(touch?'Walk into the three lost balloons.':'Jump with Space to catch the three lost balloons.'),9)}
-function objective(){if(chute){goal(across?'Walk into the light':chasing?'RUN! Sprint and jump the gaps':canSprint?'Hold Q to sprint':'');return}if(ruin){goal(dogSaved?(saveT>7?'Follow the dog':'Good dog!'):'Help the dog');return}if(ch){if(inTent&&!zipped){goal(perched?'Grab the zipline':'Climb the ladder');return}goal(inTent?(count(shards)<3?'Catch the balloons · '+count(shards)+'/3':blown?'Go through the hole in the wall':fuse?'Stand back!':!hasTnt?'Find the TNT'+(hasLighter?'':' and a lighter'):!hasLighter?'Find a lighter':'Light the TNT at the gold brick wall'):count(cells)<3?'Find the fuses · '+count(cells)+'/3':'Enter the Big Top');return}goal((!visited?(solved()?'Walk through the open door':'Go through the gate. Turn all three mirrors to face the Mirror House (green = right)'):'Find every memory, then return to the plaza side')+' · Memories '+found+'/3')}
+function objective(){if(chute){goal(across?'Walk into the light':chasing?'RUN! Sprint and jump the gaps':canSprint?'Hold Q to sprint':'');return}if(ruin){goal(dogSaved?(saveT>7?'Follow the dog':'Good dog!'):'Help the dog');return}if(ch){if(inTent&&!zipped){goal(perched?(zipCable.visible?'Grab the zipline':'Hang the zipline and hook'):'Climb the ladder');return}goal(inTent?(count(shards)<3?'Catch the balloons · '+count(shards)+'/3':blown?'Go through the hole in the wall':fuse?'Stand back!':!hasTnt?'Find the TNT'+(hasLighter?'':' and a lighter'):!hasLighter?'Find a lighter':'Light the TNT at the gold brick wall'):count(cells)<2?'Find a zipline and a hook · '+count(cells)+'/2':'Enter the Big Top');return}goal((!visited?(solved()?'Walk through the open door':'Go through the gate. Turn all three mirrors to face the Mirror House (green = right)'):'Find every memory, then return to the plaza side')+' · Memories '+found+'/3')}
 function travel(to){dim=to;cool=2;
   scene.background.set(to?0x5a2a55:0x070916);scene.fog.color.copy(scene.background);
   pos.set(to?DIM:0,1.7,to?7:-49);yaw=to?0:Math.PI;pitch=to?.18:-.05;note=0;
@@ -713,7 +721,7 @@ const near=()=>Math.hypot(pos.x-breaker.position.x,pos.z-breaker.position.z)<2.6
 function use(){
   if(rocketReady()){goMoon(true);return}
   if(nearLadder()){startClimb();return}
-  if(mode==='perch'){startZip();return}
+  if(mode==='perch'){if(zipCable.visible)startZip();else rig(true);return}
   if(nearDog()){startChallenge();return}
   if(wallReady()){fuse=4;tnt.position.set(ROOM,.25,-12.6);tnt.visible=true;spark.visible=true;objective();tell('The fuse is lit. Stand back!',4);return}
   const m=nearMirror();
@@ -834,7 +842,7 @@ function step(dt){
       for(const [list,isShard] of[[cells,false],[shards,true]])for(const c of list)
         if(!c.got&&c.o.visible&&(isShard?inTent:ch===1)&&Math.hypot(pos.x-c.o.position.x,pos.z-c.o.position.z)<1.6&&Math.abs(1.7+hop-c.o.position.y)<1.3){
           c.got=true;c.o.visible=false;tone(isShard?1318:988,1.4,.12,'sine');objective();
-          tell(count(list)<3?(isShard?'A balloon. Someone wrote your name on it.':'A fuse, still warm.'):isShard?'"All three," says Tony. "But the way out is bricked up. Find the TNT and a lighter."':'"That is all of them," says Tony. "To the Big Top."',6)}
+          tell(count(list)<list.length?(isShard?'A balloon. Someone wrote your name on it.':c===cells[0]?'A coil of zipline cable.':'A heavy iron hook.'):isShard?'"All three," says Tony. "But the way out is bricked up. Find the TNT and a lighter."':'"Cable and hook. That makes a zipline," says Tony. "To the Big Top."',6)}
       cool-=dt;
       if(inTent&&zipped&&count(shards)===3){
         if(!hasTnt){tnt.visible=true;if(Math.hypot(pos.x-tnt.position.x,pos.z-tnt.position.z)<1.6){hasTnt=true;tnt.visible=false;tone(660,1,.12,'sine');tell('A bundle of old TNT.',4);objective()}}
@@ -873,7 +881,7 @@ function step(dt){
   const crankOn=mode==='repair'&&near(),mirrorOn=nearMirror()&&!solved();const dogOn=nearDog(),rocketOn=rocketReady(),wallOn=wallReady(),ladderOn=nearLadder(),zipOn=mode==='perch';$('use').hidden=!(crankOn||mirrorOn||rocketOn||wallOn||ladderOn||zipOn||dogOn);
   flash.intensity*=Math.max(0,1-dt*3);
   for(const r of rubble)if(r.o.visible){r.v.y-=12*dt;r.o.position.addScaledVector(r.v,dt);r.o.rotation.x+=r.v.z*dt;r.o.rotation.z+=r.v.x*dt;
-    if(r.o.position.y<.15){r.o.position.y=.15;r.v.set(0,0,0)}}if(rocketOn)$('use').textContent='Press E to go in';if(wallOn)$('use').textContent='Press E to light the TNT';if(ladderOn)$('use').textContent='Press E to climb the ladder';if(zipOn)$('use').textContent='Press E to grab the zipline';if(dogOn)$('use').textContent='Press E to help the dog';
+    if(r.o.position.y<.15){r.o.position.y=.15;r.v.set(0,0,0)}}if(rocketOn)$('use').textContent='Press E to go in';if(wallOn)$('use').textContent='Press E to light the TNT';if(ladderOn)$('use').textContent='Press E to climb the ladder';if(zipOn)$('use').textContent=zipCable.visible?'Press E to grab the zipline':'Press E to hang the zipline and hook';if(dogOn)$('use').textContent='Press E to help the dog';
   for(const c of[...cells,...shards])c.o.rotation.y+=dt*2;
   if(crankOn)$('use').textContent=hint+'urn the crank ('+turns+'/3)';else if(mirrorOn)$('use').textContent=hint+'urn the mirror';
   if(sayTimer>0){sayTimer-=dt;if(sayTimer<=0)say('')}
@@ -945,7 +953,7 @@ function quest(){
     if(blown)return{x:ROOM,z:-15,name:'the way out',act:'Walk through.'};
     return fuse?null:{x:ROOM,z:-12.4,name:'the gold wall',act:'Press E to light the TNT.'}}
   if(ch){const list=inTent?shards:cells,c=list.find(c=>!c.got);
-    if(c)return{x:c.o.position.x,z:c.o.position.z,name:inTent?'a balloon':'a fuse',act:inTent&&!touch?'Jump with Space.':'Walk into it.'};
+    if(c)return{x:c.o.position.x,z:c.o.position.z,name:inTent?'a balloon':c===cells[0]?'the zipline cable':'the hook',act:inTent&&!touch?'Jump with Space.':'Walk into it.'};
     return{x:inTent?MOON:17.5,z:inTent?-15:-3,name:inTent?'the exit':'the Big Top',act:inTent?'Press E to leave.':'Press E to go in.'}}
   const [a,b,c]=memories,at=(m,name)=>({x:m.o.position.x,z:m.o.position.z,name,act:'Walk into it.'});
   if(dim)return c.got?{x:DIM,z:11,name:'the blue doorway home',act:'Step through.'}:at(c,'the memory under the carousel');
