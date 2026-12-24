@@ -24,6 +24,9 @@ h1{font:400 clamp(30px,8vw,62px)/1.1 Limelight,serif;color:#ffcf7a;text-shadow:0
 #stick button{padding:0;width:32px;height:32px;user-select:none;touch-action:none}
 #learn{top:24%;text-align:center;pointer-events:none;text-shadow:0 3px 12px #000}
 #learn small{display:block;letter-spacing:.3em;color:#7ffcff}#learn b{display:block;font:400 52px/1.1 Limelight,serif;color:#ffcf7a}#learn span{font-size:22px}
+#chapter{top:0;padding:96px 0 60px;text-align:center;pointer-events:none;animation:flash 3.2s ease-out forwards}
+#chapter b{font:400 clamp(34px,8vw,64px)/1.1 Limelight,serif;color:#ffcf7a;text-shadow:0 0 24px #ff8a3d,0 3px 12px #000}
+@keyframes flash{0%{opacity:0;background:linear-gradient(#fff,#fff0)}6%{opacity:1;background:linear-gradient(#fff,#fff0)}14%{background:linear-gradient(#ffcf7a55,#0000)}20%{background:linear-gradient(#fffc,#fff0)}35%,80%{opacity:1;background:linear-gradient(#000c,#0000)}100%{opacity:0;background:linear-gradient(#000c,#0000)}}
 [hidden]{display:none!important}
 #jump,#volbtn,#leave{display:none!important}
 @media (pointer:fine){#use{background:none;border:0;pointer-events:none;text-shadow:0 2px 8px #000}}
@@ -85,6 +88,7 @@ h1{font:400 clamp(30px,8vw,62px)/1.1 Limelight,serif;color:#ffcf7a;text-shadow:0
   <p style="font-size:13px;opacity:.7">Press Esc to step back</p>
 </div>
 <div id="fade" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none"></div>
+<div id="chapter" class="o" hidden><b>CHAPTER TWO</b></div>
 <div id="learn" class="o" hidden><small>NEW MOVE</small><b>SPRINT</b><span id="learnkey">Hold Q</span></div>
 <div class="o" id="top"><div id="goal"></div><div id="guide"></div></div>
 <div class="o" id="say" aria-live="polite"></div>
@@ -555,7 +559,7 @@ const tune=[523,622,784,740,622,523,587,415,466,587,698,622,587,494,523,0];
 
 let mode='title',t=0,clock=0,yaw=0,pitch=-.05,turns=0,powered=0,warm=true,speed=0;
 const pos=new T.Vector3(0,1.7,15.8),keys={};
-let open=false,dim=false,visited=false,found=0,cool=0,sayTimer=0,ch=0,inTent=false,hasTnt=false,hasLighter=false,blown=false,fuse=0,shake=0,zipped=false,lift=0,zipT=0,perched=false,ruin=false,dogSaved=false,saveT=0,chute=false,canSprint=false,across=false,chasing=false,rockZ=0,chuteT=0,fallT=0,veil=0,air=0,jumped=false,check=[0,0],barkT=0,rumbleT=0,beatT=0,beat=0;
+let nameIn=0,open=false,dim=false,visited=false,found=0,cool=0,sayTimer=0,ch=0,inTent=false,hasTnt=false,hasLighter=false,blown=false,fuse=0,shake=0,zipped=false,lift=0,zipT=0,perched=false,ruin=false,dogSaved=false,saveT=0,chute=false,canSprint=false,across=false,chasing=false,rockZ=0,chuteT=0,fallT=0,veil=0,air=0,jumped=false,check=[0,0],barkT=0,rumbleT=0,beatT=0,beat=0;
 const tell=(text,sec=6)=>{say(text);sayTimer=sec};
 // solid props in the fairground: bench, lamp posts, ticket booths, breaker box, mirrors, gate posts, Mirror House wall
 const post=(px,pz,r)=>(x,z)=>Math.hypot(x-px,z-pz)<r;
@@ -682,6 +686,9 @@ function chuteStep(dt){
 function finish(){mode='end';$('end').hidden=false;goal('');say('');$('qte').hidden=true;
   $('fade').style.opacity=0;$('endtext').textContent='You step into the light. Behind you, the boulder sits stuck at the edge. The dog licks your hand. '+(warm?'Tony kneels to pat him. ':'For once, Tony comes close, to pat him. ')+'"Someone else waited all this time," he says. Seven dark worlds of the fair are still out there.'}
 function startTwo(){ch=1;for(const c of cells)c.o.visible=!c.got;objective();
+  // the chapter card flashes first, then he gives you his name
+  say('');sayTimer=0;nameIn=2.8;$('chapter').hidden=false;tone(523,1.6,.14,'sine');tone(784,2,.1,'sine');noise(.5,4000,.12,'highpass')}
+function nameStep(dt){if(nameIn<=0)return;nameIn-=dt;if(nameIn>0)return;$('chapter').hidden=true;
   tell((warm?'"Now you remember," it says. "My name is Tony. You gave it to me."':'"Now you remember," it says. "My name is Tony. You never asked."')+' "The Big Top is still waiting. We will need a zipline and a hook."',12)}
 function goMoon(to){rig(false);leaveChute();dogHome();ruin=false;inTent=to;zipped=false;perched=false;lift=0;hop=0;rising=0;cool=2;
   scene.background.set(to?0x160a0c:0x070916);scene.fog.color.copy(scene.background);scene.fog.density=to?.016:.028;
@@ -794,7 +801,7 @@ function walkBot(target,dt,v){const dx=target.x-bot.position.x,dz=target.z-bot.p
   bot.position.y+=(0-bot.position.y)*Math.min(1,dt*3);return d}
 
 function step(dt){
-  clock+=dt;t+=dt;skyStep(dt);rainStep(dt);dogStep(dt);chuteStep(dt);sfxStep(dt);
+  clock+=dt;t+=dt;nameStep(dt);skyStep(dt);rainStep(dt);dogStep(dt);chuteStep(dt);sfxStep(dt);
   if(mode!=='title'){
     // arrow keys look around
     yaw+=((keys.arrowleft?1:0)-(keys.arrowright?1:0))*1.8*dt;
@@ -976,10 +983,10 @@ function directions(){
       const here=Math.atan2(pos.x,pos.z),turn=Math.atan2(Math.sin(Math.atan2(x,z)-here),Math.cos(Math.atan2(x,z)-here)),next=here+(turn<0?-.8:.8);
       x=Math.sin(next)*10;z=Math.cos(next)*10;via=' Go around the carousel'+(via?', then through the gate.':' first.')}
   }
-  if(Math.hypot(q.x-pos.x,q.z-pos.z)<2.2)return(ch?'Tony':'Robot')+': "Right here. '+q.act+'"';
+  if(Math.hypot(q.x-pos.x,q.z-pos.z)<2.2)return(ch&&nameIn<=0?'Tony':'Robot')+': "Right here. '+q.act+'"';
   const dx=x-pos.x,dz=z-pos.z,ang=Math.atan2(dx*Math.cos(yaw)-dz*Math.sin(yaw),-dx*Math.sin(yaw)-dz*Math.cos(yaw))*180/Math.PI,side=ang>0?'right':'left',w=Math.abs(ang);
   const where=w<25?'straight ahead':w<70?'ahead, to your '+side:w<135?'to your '+side:'behind you';
-  return(ch?'Tony':'Robot')+': "'+(warm?'This way. ':'Listen once. ')+q.name[0].toUpperCase()+q.name.slice(1)+' is '+where+'.'+via+'"'}
+  return(ch&&nameIn<=0?'Tony':'Robot')+': "'+(warm?'This way. ':'Listen once. ')+q.name[0].toUpperCase()+q.name.slice(1)+' is '+where+'.'+via+'"'}
 setInterval(()=>{$('guide').textContent=paused?'':directions()},250);
 // questions and bug reports, saved to the game's database
 let wasPaused=false,sending=false;
