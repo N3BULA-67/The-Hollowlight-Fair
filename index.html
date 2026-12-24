@@ -510,7 +510,7 @@ const HEAPS=[[-5.5,1.5,1.5],[-8.5,-4,1.9],[-4.2,-8.4,1.6],[4.4,-8,1.7],[8.6,-3.6
   for(const [geo,m,list] of[[new T.DodecahedronGeometry(1,0),stone,rocks],[box(.42,.16,.22),yardBrick,bricks]]){
     geo.boundingSphere=new T.Sphere(new T.Vector3(),18);
     const o=new T.InstancedMesh(geo,m,list.length);list.forEach((mx,i)=>o.setMatrixAt(i,mx));o.castShadow=o.receiveShadow=true;yardG.add(o)}}
-const inHeap=(x,z)=>HEAPS.some(([hx,hz,hr])=>Math.hypot(x-RUIN-hx,z-hz)<hr*.85);
+const inHeap=(x,z)=>inWall(x-RUIN,z)||HEAPS.some(([hx,hz,hr])=>Math.hypot(x-RUIN-hx,z-hz)<hr*.85);
 // the trap plate the dog leads you onto
 const TRAPX=7.5,TRAPZ=3;
 // no trapdoor to see, only a floor that is badly cracked
@@ -526,6 +526,14 @@ const LUREX=9.9,LUREZ=4.9;
   for(let i=0;i<11;i++){const a=rnd(0,6.283),r=rnd(3,11.5);burst(Math.cos(a)*r,Math.sin(a)*r,3,5,.04)}
   const geo=box(1,1,1);geo.boundingSphere=new T.Sphere(new T.Vector3(),18);
   const o=new T.InstancedMesh(geo,split,list.length);list.forEach((m,i)=>o.setMatrixAt(i,m));o.receiveShadow=true;yardG.add(o)}
+// collapsed walls run from the cracks to the edge of the yard, leaving one way through
+const WALLAT=8,GAP=[-3.7,1.1];
+const inWall=(x,z)=>{const along=x*PU[0]+z*PU[1],off=z*PU[0]-x*PU[1];return Math.abs(along-WALLAT)<.55&&(off<GAP[0]||off>GAP[1])};
+{let seed=13;const rnd=(a=0,b=1)=>a+(b-a)*((seed=(seed*16807)%2147483647)/2147483647),turn=-Math.atan2(PU[1],PU[0]);
+  const at=(along,off)=>[PU[0]*along-PU[1]*off,PU[1]*along+PU[0]*off];
+  for(const [from,dir] of[[GAP[0],-1],[GAP[1],1]])for(let i=0;i<13;i++){const off=from+dir*(.45+i*.85),h=rnd(1.2,2.6),[x,z]=at(WALLAT,off);
+    mesh(box(.6,h,.9),yardBrick,x,h/2,z,yardG).rotation.y=turn+rnd(-.08,.08);
+    for(let j=0;j<6;j++){const [bx,bz]=at(WALLAT+rnd(-.6,.6),off+rnd(-.45,.45)),b=mesh(box(.55,.28,.32),yardBrick,bx,j<2?h+.1:rnd(.1,.45),bz,yardG);b.rotation.set(rnd(-.4,.4),rnd(0,6),rnd(-.4,.4))}}}
 // far off past the cracks: an old children's park, at the end of a lamp-lit path
 const swings=[];
 {const at=(along,off)=>[PU[0]*along-PU[1]*off,PU[1]*along+PU[0]*off],turn=-Math.atan2(PU[1],PU[0]);
@@ -727,7 +735,7 @@ function dogStep(dt){
       const dx=LUREX-dog.position.x,dz=LUREZ-dog.position.z,d=Math.hypot(dx,dz);
       if(d>.15){const v=Math.min(d,3.4*dt);dog.position.x+=dx/d*v;dog.position.z+=dz/d*v;face(dx,dz)}
       else{face(px-dog.position.x,pz-dog.position.z);barkT-=dt;if(barkT<=0){barkT=2.2;woof(true)}}
-      if(d<1.5&&(Math.hypot(px-TRAPX,pz-TRAPZ)<2.4||px*PU[0]+pz*PU[1]>9))startFall()}}
+      if(d<1.5&&(Math.hypot(px-TRAPX,pz-TRAPZ)<2.4||px*PU[0]+pz*PU[1]>8.4))startFall()}}
   else if(mode==='explore'){saveT-=dt;if(saveT<=0){saveT=3+Math.random()*2;if(Math.hypot(pos.x-RUIN,pos.z+4.6)<11)sweep(900,620,.5,.05,'triangle')}}}
 function startFall(){mode='fall';fallT=0;for(const k in keys)keys[k]=false;say('CRACK! The floor gives way under all three of you.');sayTimer=3;goal('');
   sweep(700,90,2.2,.18);noise(1.2,900,.8,'lowpass',80)}
