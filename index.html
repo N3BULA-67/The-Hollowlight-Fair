@@ -466,6 +466,8 @@ const rubble=[];for(let i=0;i<70;i++){const o=mesh(box(.55,.3,.35),wallMat,ROOM,
 // the yard beyond the wall, with a dog pinned under a fallen beam
 const RUIN=-1200;
 const yardG=new T.Group();yardG.position.x=RUIN;scene.add(yardG);
+const PU=[.855,.519],PARKAT=30; // where the far-off children's park lies
+const onWay=(x,z,w)=>{const along=x*PU[0]+z*PU[1],off=Math.abs(z*PU[0]-x*PU[1]);return along>6&&off<w};
 mesh(new T.CircleGeometry(40,96),surface('brick',16,16,{color:0x6a625e,envMapIntensity:.25}),0,0,0,yardG).rotation.x=-Math.PI/2;
 const yardBrick=surface('brick',.5,.5,{color:0x9a6a5a}),timber=surface('hardwood2',3,.4,{color:0x6a4a34});
 for(let i=0;i<230;i++){const a=Math.random()*6.283,pile=i<90,r=pile?1+Math.random()*1.9:5+Math.random()*9,x=Math.sin(a)*r,z=pile?-5.6+Math.cos(a)*r*.6:Math.cos(a)*r;
@@ -473,7 +475,7 @@ for(let i=0;i<230;i++){const a=Math.random()*6.283,pile=i<90,r=pile?1+Math.rando
   const o=mesh(box(.55,.28,.32),yardBrick,x,pile?Math.random()*Math.max(.15,1.5-r*.5):.14,z,yardG);o.rotation.set(Math.random()*(pile?3:.2),Math.random()*6,Math.random()*(pile?3:.2))}
 for(const [x,h] of[[-5.5,4],[-3,2.6],[3,3.2],[5.5,4.6]])mesh(box(2.4,h,.6),yardBrick,x,h/2,11,yardG);
 for(const [x,z,ry,tilt] of[[-3.2,-6.5,.5,.5],[3,-7,-.7,.4],[-7,3,1.2,0]])mesh(box(4,.3,.3),timber,x,tilt?1:.2,z,yardG).rotation.set(0,ry,tilt);
-for(let i=0;i<150;i++){const a=i/150*6.283+Math.random()*.03,r=16+Math.random()*13,k=.7+Math.random()*.8,g=new T.Group();g.position.set(Math.sin(a)*r,0,Math.cos(a)*r);g.scale.setScalar(k);yardG.add(g);
+for(let i=0;i<150;i++){const a=i/150*6.283+Math.random()*.03,r=16+Math.random()*13,k=.7+Math.random()*.8,g=new T.Group();g.position.set(Math.sin(a)*r,0,Math.cos(a)*r);g.scale.setScalar(k);if(onWay(g.position.x,g.position.z,4.5)||Math.hypot(g.position.x-PU[0]*PARKAT,g.position.z-PU[1]*PARKAT)<7.5)continue;yardG.add(g);
   mesh(cyl(.16,.28,2,6),bark,0,1,0,g);for(const [cr,ch2,y] of[[1.7,2.6,2.4],[1.2,2.3,3.9]])mesh(new T.ConeGeometry(cr,ch2,7),mat(0x183824),0,y,0,g);
   g.traverse(o=>{if(o.isMesh)o.userData.noShadow=true})}
 for(const [x,z] of[[-5,0],[5,-4]]){mesh(cyl(.08,.1,3.6,8),rust,x,1.8,z,yardG);mesh(ball(.25),glow(0xffd27a,1.6),x,3.7,z,yardG);
@@ -499,16 +501,16 @@ const HEAPS=[[-5.5,1.5,1.5],[-8.5,-4,1.9],[-4.2,-8.4,1.6],[4.4,-8,1.7],[8.6,-3.6
     for(let i=0;i<34;i++){const a=rnd(0,6.283),q=rnd(),r=rnd(.18,.5);put(rocks,hx+Math.cos(a)*q*hr*.85,r*.4+(1-q)*hr*.65*rnd(.3,1),hz+Math.sin(a)*q*hr*.85,r,r*rnd(.6,1),r)}
     for(let i=0;i<22;i++){const a=rnd(0,6.283),q=rnd(.4,1.2);put(bricks,hx+Math.cos(a)*q*hr,.08+Math.max(0,1-q)*hr*.8,hz+Math.sin(a)*q*hr,1,1,1,.7)}
     const b=mesh(box(.22,.22,hr*2.2),timber,hx+rnd(-.3,.3),hr*.55,hz+rnd(-.3,.3),yardG);b.rotation.set(rnd(-.6,.6),rnd(0,3),rnd(-.3,.3))}
-  for(let i=0;i<650;i++){const a=rnd(0,6.283),q=Math.sqrt(rnd())*13.5,x=Math.cos(a)*q,z=Math.sin(a)*q;if(Math.hypot(x-7.5,z-3)<2.3||(x>8&&z>3))continue;
+  for(let i=0;i<650;i++){const a=rnd(0,6.283),q=Math.sqrt(rnd())*13.5,x=Math.cos(a)*q,z=Math.sin(a)*q;if(Math.hypot(x-7.5,z-3)<2.3||onWay(x,z,2))continue;
     if(i%3)put(rocks,x,.03,z,rnd(.05,.17),rnd(.03,.09),rnd(.05,.17));else put(bricks,x,.07,z,rnd(.6,1),rnd(.7,1),rnd(.6,1),.25)}
   // broken stumps of wall around the edge
-  for(let k=0;k<14;k++){const a=k/14*6.283+.2;if(a<1.25)continue;const x=Math.cos(a)*13.6,z=Math.sin(a)*13.6,rows=Math.floor(rnd(2,9));
+  for(let k=0;k<14;k++){const a=k/14*6.283+.2;if(a>.2&&a<.9)continue;const x=Math.cos(a)*13.6,z=Math.sin(a)*13.6,rows=Math.floor(rnd(2,9));
     for(let row=0;row<rows;row++)for(let i=0;i<5-Math.floor(row/2);i++){const off=(i-2+row%2*.5)*.46;put(bricks,x-Math.sin(a)*off,.1+row*.19,z+Math.cos(a)*off,1,1.1,1.1,.03);
       d.rotation.set(0,-a+Math.PI/2,0);d.updateMatrix();bricks[bricks.length-1]=d.matrix.clone()}}
   for(const [geo,m,list] of[[new T.DodecahedronGeometry(1,0),stone,rocks],[box(.42,.16,.22),yardBrick,bricks]]){
     geo.boundingSphere=new T.Sphere(new T.Vector3(),18);
     const o=new T.InstancedMesh(geo,m,list.length);list.forEach((mx,i)=>o.setMatrixAt(i,mx));o.castShadow=o.receiveShadow=true;yardG.add(o)}}
-const inHeap=(x,z)=>PARK.some(([px,pz,r])=>Math.hypot(x-RUIN-px,z-pz)<r)||HEAPS.some(([hx,hz,hr])=>Math.hypot(x-RUIN-hx,z-hz)<hr*.85);
+const inHeap=(x,z)=>HEAPS.some(([hx,hz,hr])=>Math.hypot(x-RUIN-hx,z-hz)<hr*.85);
 // the trap plate the dog leads you onto
 const TRAPX=7.5,TRAPZ=3;
 // no trapdoor to see, only a floor that is badly cracked
@@ -518,16 +520,23 @@ const LUREX=9.9,LUREZ=4.9;
       d.position.set(x+Math.cos(a)*l/2,.012+rnd(0,.004),z-Math.sin(a)*l/2);d.rotation.set(0,a,0);d.scale.set(l+w*.5,.012,w*(1-i/(n+1)));d.updateMatrix();list.push(d.matrix.clone());
       x+=Math.cos(a)*l;z-=Math.sin(a)*l;if(i===2&&w>.03)crack(x,z,a+(rnd()<.5?-1.1:1.1),3,w*.55)}};
   const burst=(x,z,arms,n,w)=>{for(let i=0;i<arms;i++)crack(x+rnd(-.15,.15),z+rnd(-.15,.15),i/arms*6.283+rnd(-.3,.3),Math.floor(rnd(n*.6,n)),rnd(w*.6,w))};
-  // the weak spot, then cracks running all through the yard so it does not stand out
-  burst(TRAPX,TRAPZ,8,8,.06);
-  for(let i=0;i<16;i++){const a=i/16*6.283+rnd(-.2,.2),r=rnd(1.4,3.6);burst(TRAPX+Math.cos(a)*r,TRAPZ+Math.sin(a)*r,Math.floor(rnd(3,7)),7,.055)}
-  for(let i=0;i<55;i++){const a=rnd(0,6.283),r=Math.sqrt(rnd())*12;burst(Math.cos(a)*r,Math.sin(a)*r,Math.floor(rnd(3,7)),7,.055)}
+  // the weak spot, with only a few other cracks so it does not stand out
+  burst(TRAPX,TRAPZ,7,7,.055);
+  for(let i=0;i<5;i++){const a=i/5*6.283+rnd(-.3,.3),r=rnd(1.5,2.8);burst(TRAPX+Math.cos(a)*r,TRAPZ+Math.sin(a)*r,3,5,.04)}
+  for(let i=0;i<11;i++){const a=rnd(0,6.283),r=rnd(3,11.5);burst(Math.cos(a)*r,Math.sin(a)*r,3,5,.04)}
   const geo=box(1,1,1);geo.boundingSphere=new T.Sphere(new T.Vector3(),18);
   const o=new T.InstancedMesh(geo,split,list.length);list.forEach((m,i)=>o.setMatrixAt(i,m));o.receiveShadow=true;yardG.add(o)}
-// past the cracks: an old children's park the dog seems set on taking you to
+// far off past the cracks: an old children's park, at the end of a lamp-lit path
 const swings=[];
+{const at=(along,off)=>[PU[0]*along-PU[1]*off,PU[1]*along+PU[0]*off],turn=-Math.atan2(PU[1],PU[0]);
+  const stone=surface('brick',1,6,{color:0xb8aa96,envMapIntensity:.25}),[mx,mz]=at(18,0);
+  mesh(box(17,.04,2.4),stone,mx,.02,mz,yardG).rotation.y=turn;
+  const iron=mat(0x262a36);iron.metalness=.8;
+  for(let d=11;d<27;d+=3.6)for(const side of[-1.7,1.7]){const [x,z]=at(d,side);mesh(cyl(.06,.09,2.7,8),iron,x,1.35,z,yardG);mesh(ball(.22),glow(0xffd27a,2.2),x,2.85,z,yardG)}
+  for(const d of[14,23]){const [x,z]=at(d,0),l=new T.PointLight(0xffc080,1.3,11);l.position.set(x,2.8,z);yardG.add(l)}}
+const parkG=new T.Group();parkG.position.set(PU[0]*PARKAT-10.5,0,PU[1]*PARKAT-7);yardG.add(parkG);
 {const paint=c=>{const m=mat(c,c,.12);m.roughness=.6;m.metalness=.1;return m},red=paint(0xd8433a),blue=paint(0x2f7fd0),yellow=paint(0xf0c030),green=paint(0x3fa860);
-  const at=(x,z,ry=0)=>{const g=new T.Group();g.position.set(x,0,z);g.rotation.y=ry;yardG.add(g);return g};
+  const at=(x,z,ry=0)=>{const g=new T.Group();g.position.set(x,0,z);g.rotation.y=ry;parkG.add(g);return g};
   // swing set, its seats still moving
   const sw=at(11.7,4.6,-.96);
   for(const x of[-1.5,1.5])for(const z of[-.6,.6])limb(sw,red,[x,0,z],[x,2.6,0],.07,.07);
@@ -550,10 +559,9 @@ const swings=[];
   // a spring rider and a low picket fence
   const duck=at(10.4,9.2,-2.4);mesh(new T.TorusGeometry(.16,.035,8,16),brass,0,.2,0,duck).rotation.x=Math.PI/2;mesh(new T.TorusGeometry(.16,.035,8,16),brass,0,.34,0,duck).rotation.x=Math.PI/2;
   blob(duck,yellow,0,.68,0,.42,.27,.24);blob(duck,yellow,.32,1.02,0,.2,.2,.18);blob(duck,red,.53,1,0,.14,.06,.09);
-  for(let i=0;i<34;i++){const a=.12+i*.028;mesh(box(.09,.75,.05),[red,yellow,blue,green][i%4],Math.cos(a)*14.3,.38,Math.sin(a)*14.3,yardG).rotation.y=-a+Math.PI/2}
-  for(const [x,z] of[[10,5.2],[9.6,8]]){mesh(cyl(.05,.07,2.8,8),green,x,1.4,z,yardG);mesh(ball(.2),glow(0xffd27a,1.8),x,2.9,z,yardG)}
-  const l=new T.PointLight(0xffc080,1.6,11);l.position.set(10,3,6.6);yardG.add(l)}
-const PARK=[[11.1,3.8,.45],[12.3,5.5,.45],[8.9,8.8,1],[11.3,7.6,.8],[9.2,6.6,1],[10.4,9.2,.45]];
+  for(let i=0;i<34;i++){const a=-1.1+i*.1;mesh(box(.09,.75,.05),[red,yellow,blue,green][i%4],10.5+Math.cos(a)*4,.38,7+Math.sin(a)*4,parkG).rotation.y=-a+Math.PI/2}
+  for(const [x,z] of[[10,5.2],[9.6,8]]){mesh(cyl(.05,.07,2.8,8),green,x,1.4,z,parkG);mesh(ball(.2),glow(0xffd27a,1.8),x,2.9,z,parkG)}
+  const l=new T.PointLight(0xffc080,1.8,13);l.position.set(10,3.2,6.6);parkG.add(l)}
 // the chute: built flat, then sheared so the whole hallway runs downhill forever
 const CH=1200,SLOPE=.18,EDGE=-150,floorY=z=>z*SLOPE;
 const chuteG=new T.Group();chuteG.matrixAutoUpdate=false;chuteG.matrix.set(1,0,0,CH, 0,1,SLOPE,0, 0,0,1,0, 0,0,0,1);chuteG.visible=false;scene.add(chuteG);
@@ -719,7 +727,7 @@ function dogStep(dt){
       const dx=LUREX-dog.position.x,dz=LUREZ-dog.position.z,d=Math.hypot(dx,dz);
       if(d>.15){const v=Math.min(d,3.4*dt);dog.position.x+=dx/d*v;dog.position.z+=dz/d*v;face(dx,dz)}
       else{face(px-dog.position.x,pz-dog.position.z);barkT-=dt;if(barkT<=0){barkT=2.2;woof(true)}}
-      if(d<1.5&&Math.hypot(px-TRAPX,pz-TRAPZ)<1.5)startFall()}}
+      if(d<1.5&&(Math.hypot(px-TRAPX,pz-TRAPZ)<2.4||px*PU[0]+pz*PU[1]>9))startFall()}}
   else if(mode==='explore'){saveT-=dt;if(saveT<=0){saveT=3+Math.random()*2;if(Math.hypot(pos.x-RUIN,pos.z+4.6)<11)sweep(900,620,.5,.05,'triangle')}}}
 function startFall(){mode='fall';fallT=0;for(const k in keys)keys[k]=false;say('CRACK! The floor gives way under all three of you.');sayTimer=3;goal('');
   sweep(700,90,2.2,.18);noise(1.2,900,.8,'lowpass',80)}
