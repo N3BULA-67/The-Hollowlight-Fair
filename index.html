@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Hollowlight Fair</title>
 <meta name="claude:search" content="A short first-person 3D mystery game set in an abandoned retro-futuristic amusement park. Walk a dark plaza, meet a small robot beside a waking carousel, choose how to treat it, and restore the power. An eerie, foggy, neon-lit playable prototype.">
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=IM+Fell+English&family=Limelight&family=Special+Elite&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=IM+Fell+English&family=Limelight&family=Special+Elite&family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#05060d;color:#f3ead8;font:16px/1.45 system-ui,sans-serif}
 canvas{display:block;touch-action:none}
@@ -27,6 +27,13 @@ h1{font:400 clamp(30px,8vw,62px)/1.1 Limelight,serif;color:#ffcf7a;text-shadow:0
 #chapter{top:0;padding:96px 0 60px;text-align:center;pointer-events:none;animation:flash 3.2s ease-out forwards}
 #chapter b{font:400 clamp(34px,8vw,64px)/1.1 Limelight,serif;color:#ffcf7a;text-shadow:0 0 24px #ff8a3d,0 3px 12px #000}
 @keyframes flash{0%{opacity:0;background:linear-gradient(#fff,#fff0)}6%{opacity:1;background:linear-gradient(#fff,#fff0)}14%{background:linear-gradient(#ffcf7a55,#0000)}20%{background:linear-gradient(#fffc,#fff0)}35%,80%{opacity:1;background:linear-gradient(#000c,#0000)}100%{opacity:0;background:linear-gradient(#000c,#0000)}}
+#photo{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#000b;perspective:1200px}
+#card{width:min(78vw,52vh,400px);aspect-ratio:512/620;position:relative;transform-style:preserve-3d;transition:transform .8s;transform:rotate(-2deg);cursor:pointer}
+#card.over{transform:rotate(2deg) rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:4px;box-shadow:0 14px 40px #000;overflow:hidden;background:#efe4cc}
+.face img{width:100%;height:100%;display:block}
+.back{transform:rotateY(180deg);display:flex;align-items:center;justify-content:center;padding:9%;background:#e6d8ba repeating-linear-gradient(#0000 0 37px,#8a6a4a33 37px 38px)}
+.back p{margin:0;font-family:"Dancing Script","Segoe Script","Brush Script MT",cursive;font-size:clamp(20px,3.6vh,28px);line-height:38px;color:#2b2350;text-align:center}
 [hidden]{display:none!important}
 #jump,#volbtn,#leave{display:none!important}
 @media (pointer:fine){#use{background:none;border:0;pointer-events:none;text-shadow:0 2px 8px #000}}
@@ -89,6 +96,7 @@ h1{font:400 clamp(30px,8vw,62px)/1.1 Limelight,serif;color:#ffcf7a;text-shadow:0
 </div>
 <div id="fade" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none"></div>
 <div id="chapter" class="o" hidden><b id="chaptext">CHAPTER TWO</b></div>
+<div id="photo" hidden role="dialog" aria-label="A memory"><div id="card"><div class="face front"><img id="pic" alt=""></div><div class="face back"><p id="writing"></p></div></div><button id="turn"></button></div>
 <div id="learn" class="o" hidden><small>NEW MOVE</small><b>SPRINT</b><span id="learnkey">Hold Q</span></div>
 <div class="o" id="top"><div id="goal"></div><div id="guide"></div></div>
 <div class="o" id="say" aria-live="polite"></div>
@@ -358,10 +366,50 @@ const homeMat=glow(0x66aaff,.8);mesh(box(2.2,3.6,.1),homeMat,DIM,1.8,11);
 makeDoor(scene,DIM,10.75,2.2,3.5,Math.PI).want=()=>dim&&within(DIM,11,7)?1.8:0;mesh(new T.TorusGeometry(1.8,.12,8,48,Math.PI),brass,DIM,2.6,11);
 const dimLight=new T.PointLight(0xffc0dd,.8,40);dimLight.position.set(DIM,7,2);scene.add(dimLight);
 
-const memories=[[11,6.5,'Memory 1: A child asks the robot if it gets lonely. You are the one who answers for it.'],
-  [-6,-40,'Memory 2: You, older, chaining the front gate. You leave one light on.'],
-  [DIM,-6,'Memory 3: "If I forget," you tell the robot, "make me fix it again."']]
-  .map(([x,z,text])=>{const o=mesh(new T.IcosahedronGeometry(.22,1),glow(0xffe29a,1.6),x,1.2,z);o.visible=false;return{o,text,got:false}});
+// each memory is an old snapshot: a picture on the front, handwriting on the back
+function snapshot(i,g){
+  const fill=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)},dot=(c,x,y,r)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()},
+    line=(c,w,...p)=>{g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(p[0],p[1]);for(let j=2;j<p.length;j+=2)g.lineTo(p[j],p[j+1]);g.stroke()},
+    person=(x,y,k,coat)=>{line('#2a1c18',11*k,x-9*k,y,x-7*k,y-34*k);line('#2a1c18',11*k,x+9*k,y,x+7*k,y-34*k);line(coat,30*k,x,y-42*k,x,y-72*k);dot('#e8b98e',x,y-103*k,17*k);dot('#4a2c1c',x,y-110*k,15*k)},
+    robot=(x,y,k)=>{line('#2c3550',10*k,x-12*k,y,x-12*k,y-30*k);line('#2c3550',10*k,x+12*k,y,x+12*k,y-30*k);dot('#b9c6d8',x,y-58*k,30*k);fill('#b9c6d8',x-24*k,y-126*k,48*k,38*k);fill('#1b2233',x-18*k,y-117*k,36*k,17*k);
+      dot('#ffd27a',x-8*k,y-109*k,4.5*k);dot('#ffd27a',x+8*k,y-109*k,4.5*k);line('#b9c6d8',4*k,x,y-126*k,x,y-142*k);dot('#ff7a6a',x,y-146*k,5*k);dot('#ffd27a',x,y-58*k,8*k)};
+  fill('#f3ead6',0,0,512,620);g.save();g.beginPath();g.rect(32,32,448,470);g.clip();
+  const sky=g.createLinearGradient(0,32,0,502);sky.addColorStop(0,'#1d2148');sky.addColorStop(1,i===1?'#b8603a':'#7a4a68');fill(sky,32,32,448,470);
+  for(let n=0;n<50;n++)dot('#fff3c8',40+(n*137)%430,40+(n*71)%190,n%7?1.4:2.6);
+  fill('#4a3428',32,400,448,102);
+  if(i===0){ // the child and the robot on a bench
+    g.fillStyle='#8a3038';g.beginPath();g.moveTo(40,180);g.lineTo(150,110);g.lineTo(260,180);g.fill();fill('#e8b04a',60,180,180,14);for(const x of[75,150,222])fill('#caa25a',x,194,8,200);
+    fill('#6a4228',130,350,270,18);fill('#6a4228',130,300,270,16);for(const x of[145,380])fill('#262a36',x,316,10,95);
+    person(215,408,.95,'#3f8f6a');robot(318,406,1.15);line('#b9c6d8',9,290,335,248,350)}
+  else if(i===1){ // chaining the front gate, one light left on
+    for(const x of[70,400])fill('#3a2420',x,110,46,300);for(let x=130;x<395;x+=30)line('#14161f',9,x,400,x,170+Math.abs(x-260)*.25);line('#14161f',9,125,230,395,230);line('#14161f',9,125,360,395,360);
+    for(let n=0;n<9;n++){g.strokeStyle='#c9ccd4';g.lineWidth=5;g.beginPath();g.ellipse(210+n*13,292+Math.sin(n)*6,10,7,n%2?.8:-.5,0,7);g.stroke()}
+    fill('#c9952f',255,305,30,28);dot('#1b1420',270,317,5);
+    const glow2=g.createRadialGradient(423,120,4,423,120,120);glow2.addColorStop(0,'#ffe29ae0');glow2.addColorStop(1,'#ffe29a00');fill(glow2,300,32,180,220);dot('#fff0b8',423,116,13);
+    person(190,470,1.5,'#2f4a78');line('#2f4a78',14,205,375,235,320)}
+  else{ // "make me fix it again", under the carousel
+    g.fillStyle='#8a3038';g.beginPath();g.moveTo(40,170);g.lineTo(256,62);g.lineTo(472,170);g.fill();fill('#e8b04a',40,170,432,18);dot('#ffd27a',256,58,10);
+    for(let x=60;x<470;x+=44)dot('#fff0b8',x,192,6);for(const x of[90,256,422]){fill('#caa25a',x-4,188,8,220)}
+    for(const x of[90,422]){line('#e8e0d0',34,x-28,300,x+26,300);line('#e8e0d0',16,x+24,296,x+42,264);dot('#e8e0d0',x+46,260,13);line('#e8e0d0',8,x-20,310,x-30,345);line('#e8e0d0',8,x+16,310,x+28,345)}
+    person(195,446,1.25,'#6a4a8a');robot(318,446,1.25);line('#c9ccd4',10,222,356,268,370);dot('#c9ccd4',272,371,11);dot('#4a3428',279,368,6)}
+  g.restore();g.fillStyle='rgba(150,100,40,.16)';g.fillRect(32,32,448,470);
+  g.fillStyle='#3a2c3c';g.font='600 40px "Dancing Script",cursive';g.textAlign='center';g.fillText(['the bench','the last night','if I forget'][i],256,572)}
+const memories=[[11,6.5,'A child asks the robot if it gets lonely. You are the one who answers for it.'],
+  [-6,-40,'You, older, chaining the front gate. You leave one light on.'],
+  [DIM,-6,'"If I forget," you tell the robot, "make me fix it again."']]
+  .map(([x,z,text],i)=>{const map=tex(512,620,g=>snapshot(i,g));
+    const o=mesh(new T.PlaneGeometry(.62,.75),new T.MeshStandardMaterial({map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.22,roughness:.9}),x,.025,z);
+    o.rotation.set(-Math.PI/2,0,[.4,-.6,.2][i]);o.userData.noShadow=true;o.visible=false;return{o,text,got:false,i}});
+// looking at a photo pauses the game until you put it away
+let photoStep=0;
+function showPhoto(m){const c=document.createElement('canvas');c.width=512;c.height=620;snapshot(m.i,c.getContext('2d'));$('pic').src=c.toDataURL();$('writing').textContent=m.text;
+  photoStep=1;$('card').className='';$('turn').textContent=matchMedia('(pointer:fine)').matches?'Press E to turn it over':'Turn it over';
+  $('photo').hidden=false;paused=true;for(const k in keys)keys[k]=false;drag=null}
+function turnPhoto(){if(photoStep===1){photoStep=2;$('card').className='over';noise(.25,3000,.12,'highpass');$('turn').textContent=matchMedia('(pointer:fine)').matches?'Press E to keep it':'Keep it'}
+  else{photoStep=0;$('photo').hidden=true;paused=false;document.activeElement.blur();tell('You slip the photo into your pocket.',3)}}
+$('turn').onclick=turnPhoto;$('card').onclick=turnPhoto;
+addEventListener('keydown',e=>{if($('photo').hidden)return;e.stopImmediatePropagation();e.preventDefault();
+  if(!e.repeat&&(e.key.toLowerCase()==='e'||e.key==='Enter'||e.key===' '||e.key==='Escape'))turnPhoto()},true);
 
 // chapter two: the Big Top
 const MOON=-400,ROOM=-800;
@@ -390,11 +438,19 @@ for(let i=0;i<24;i++){const a=i/24*6.283;mesh(ball(.16),glow(0xffd27a,1.6),Math.
 for(const [x,z,c] of[[0,0,0xfff2dd],[-10,8,0xff8866],[10,-8,0x88aaff]]){const l=new T.PointLight(c,.32,32);l.position.set(MOON+x,9,z);scene.add(l)}
 const orb=(geo,c,x,y,z)=>{const o=mesh(geo,glow(c,1.3),x,y,z);o.visible=false;return{o,got:false}};
 // what you need to build the zipline: a coil of cable and an iron hook
-const cells=[[-17,8],[0,-48]].map(([x,z],i)=>{const o=new T.Group();o.position.set(x,1.1,z);o.visible=false;scene.add(o);const m=mat(i?0xc9ccd4:0x8a7a55,i?0xffa030:0x33ff88,.22);
+const cells=[[-17,8],[0,-48]].map(([x,z],i)=>{const o=new T.Group();o.position.set(x,i?0:.19,z);o.scale.setScalar(1.3);o.visible=false;scene.add(o);const m=mat(i?0xc9ccd4:0x8a7a55,i?0xffa030:0x33ff88,.22);
   if(!i){for(let k=0;k<5;k++)mesh(new T.TorusGeometry(.34-(k%2)*.03,.035,8,32),m,0,k*.05-.1,0,o).rotation.x=Math.PI/2+(k-2)*.04;
     limb(o,m,[.33,.1,0],[.55,-.12,.1],.035,.035)}
-  else{mesh(new T.TorusGeometry(.22,.055,10,32,Math.PI*1.45),m,0,-.12,0,o).rotation.z=Math.PI*.9;
-    limb(o,m,[.19,-.01,0],[0,.42,0],.055,.055);mesh(new T.TorusGeometry(.09,.035,8,20),m,0,.5,0,o);mesh(new T.ConeGeometry(.055,.16,8),m,-.21,-.12,0,o)}
+  else{// a zipline trolley: grooved wheel between two side plates, with its hook hanging below
+    const g=new T.Group();g.position.y=.09;g.rotation.set(-Math.PI/2,0,.6);o.add(g);
+    const plate=mat(0xd8452f,0xff3310,.12),dark=mat(0x23252c);plate.metalness=m.metalness=.75;plate.roughness=m.roughness=.35;dark.metalness=.8;
+    for(const z of[-.065,.065]){const top=mesh(cyl(.19,.19,.03,24),plate,0,.2,z,g);top.rotation.x=Math.PI/2;mesh(box(.26,.26,.03),plate,0,.05,z,g);
+      const low=mesh(cyl(.09,.09,.03,20),plate,0,-.09,z,g);low.rotation.x=Math.PI/2}
+    for(const z of[-.03,.03])mesh(cyl(.15,.15,.028,24),m,0,.23,z,g).rotation.x=Math.PI/2;
+    mesh(cyl(.11,.11,.06,24),dark,0,.23,0,g).rotation.x=Math.PI/2;
+    for(const y of[.23,-.08])mesh(cyl(.035,.035,.19,10),m,0,y,0,g).rotation.x=Math.PI/2;
+    mesh(new T.TorusGeometry(.055,.022,8,18),m,0,-.2,0,g);limb(g,m,[0,-.25,0],[0,-.38,0],.03,.03);
+    mesh(new T.TorusGeometry(.11,.033,10,28,Math.PI*1.5),m,0,-.49,0,g).rotation.z=Math.PI*.9}
   return{o,got:false}});
 const touch=matchMedia('(pointer:coarse)').matches;
 const shards=[[-9,4,0xff4455],[10,-4,0x44aaff],[2,-10,0xffcc33]].map(([x,z,c])=>{const b=orb(ball(.42),c,ROOM+x,touch?1.7:3.1,z);b.o.scale.y=1.25;b.o.material.emissiveIntensity=1.1;
@@ -437,7 +493,15 @@ const stick=mat(0xc0262c,0xff2222,.35);
 for(const [x,y] of[[-.18,0],[0,0],[.18,0],[-.09,.16],[.09,.16]])mesh(cyl(.085,.085,.62,12),stick,x,y,0,tnt).rotation.x=Math.PI/2;
 for(const z of[-.18,.18])mesh(box(.5,.34,.05),mat(0x222222),0,.07,z,tnt);
 mesh(cyl(.012,.012,.3,6),mat(0xd9c9a8),0,.36,0,tnt);
-mesh(box(.24,.34,.1),brass,0,0,0,lighter);mesh(new T.ConeGeometry(.07,.22,10),glow(0xffaa33,1.8),0,.3,0,lighter);
+lighter.position.y=0;lighter.scale.setScalar(1.5);lighter.rotation.y=-.5;
+{const gold=mat(0xc9952f,0x5a3a08,.25),steel=mat(0xbfc3cc),black=mat(0x15120f);gold.metalness=steel.metalness=.9;gold.roughness=.28;steel.roughness=.35;
+  mesh(box(.22,.27,.11),gold,0,.135,0,lighter);mesh(box(.14,.012,.114),black,0,.2,0,lighter);mesh(box(.14,.012,.114),black,0,.07,0,lighter);
+  // lid flipped back on its hinge
+  const lid=new T.Group();lid.position.set(-.11,.27,0);lid.rotation.z=2.1;lighter.add(lid);mesh(box(.22,.13,.11),gold,.11,.065,0,lid);
+  mesh(cyl(.014,.014,.12,8),steel,-.11,.27,0,lighter).rotation.x=Math.PI/2;
+  mesh(box(.14,.13,.08),steel,-.01,.335,0,lighter);for(let i=0;i<2;i++)for(let j=0;j<3;j++)mesh(ball(.013),black,-.055+j*.035+i*.012,.31+i*.05,.041,lighter);
+  mesh(cyl(.035,.035,.085,14),black,.075,.37,0,lighter).rotation.x=Math.PI/2;
+  const flame=mesh(ball(.04),glow(0xffaa33,2),-.015,.46,0,lighter);flame.scale.set(1,2.1,1);mesh(ball(.018),glow(0x6fa8ff,2),-.015,.41,0,lighter)}
 const spark=mesh(ball(.09),glow(0xffdd66,2),ROOM,.9,-12.6);spark.visible=false;
 const flash=new T.PointLight(0xffaa55,0,45);flash.position.set(ROOM,3,-11);scene.add(flash);
 const rubble=[];for(let i=0;i<70;i++){const o=mesh(box(.55,.3,.35),wallMat,ROOM,0,-13.2);o.visible=false;rubble.push({o,v:new T.Vector3()})}
@@ -977,7 +1041,7 @@ function step(dt){
     }
     if(mode==='explore'){
       for(const [list,isShard] of[[cells,false],[shards,true]])for(const c of list)
-        if(!c.got&&c.o.visible&&(isShard?inTent:ch===1)&&Math.hypot(pos.x-c.o.position.x,pos.z-c.o.position.z)<1.6&&Math.abs(1.7+hop-c.o.position.y)<1.3){
+        if(!c.got&&c.o.visible&&(isShard?inTent:ch===1)&&Math.hypot(pos.x-c.o.position.x,pos.z-c.o.position.z)<1.6&&(!isShard||Math.abs(1.7+hop-c.o.position.y)<1.3)){
           c.got=true;c.o.visible=false;tone(isShard?1318:988,1.4,.12,'sine');objective();
           tell(count(list)<list.length?(isShard?'A balloon. Someone wrote your name on it.':c===cells[0]?'A coil of zipline cable.':'A heavy iron hook.'):isShard?'"All three," says Tony. "But the way out is bricked up. Find the TNT and a lighter."':'"Cable and hook. That makes a zipline," says Tony. "To the Big Top."',6)}
       cool-=dt;
@@ -988,7 +1052,7 @@ function step(dt){
       if(fuse){fuse=Math.max(0,fuse-dt);spark.position.y=.4+fuse*.14;spark.scale.setScalar(.6+Math.random());if(Math.random()<.4)tone(1500+Math.random()*900,.05,.03,'square');if(!fuse)explode()}
       if(inTent&&zipped&&blown&&pos.z<-14)enterRuin();
       if(!chute)follow(dt);
-      for(const m of memories)if(!m.got&&m.o.visible&&Math.hypot(pos.x-m.o.position.x,pos.z-m.o.position.z)<1.6){m.got=true;m.o.visible=false;found++;tone(1046,1.5,.12,'sine');tell(m.text,8);objective()}
+      for(const m of memories)if(!m.got&&m.o.visible&&Math.hypot(pos.x-m.o.position.x,pos.z-m.o.position.z)<1.6){m.got=true;m.o.visible=false;found++;tone(1046,1.5,.12,'sine');showPhoto(m);objective()}
       if(cool<=0&&!dim&&!inTent&&solved()&&Math.hypot(pos.x,pos.z+52.5)<2)travel(true);
       else if(cool<=0&&dim&&Math.hypot(pos.x-DIM,pos.z-10.5)<1.8)travel(false);
       if(!ch&&found===3&&!dim&&visited&&sayTimer<=0)startTwo();
@@ -1020,13 +1084,13 @@ function step(dt){
   for(const r of rubble)if(r.o.visible){r.v.y-=12*dt;r.o.position.addScaledVector(r.v,dt);r.o.rotation.x+=r.v.z*dt;r.o.rotation.z+=r.v.x*dt;
     if(r.o.position.y<.15){r.o.position.y=.15;r.v.set(0,0,0)}}if(rocketOn)$('use').textContent='Press E to go in';if(wallOn)$('use').textContent='Press E to light the TNT';if(ladderOn)$('use').textContent='Press E to climb the ladder';if(zipOn)$('use').textContent=zipCable.visible?'Press E to grab the zipline':'Press E to hang the zipline and hook';if(dogOn)$('use').textContent='Press E to help the dog';
   if(touch&&!$('use').hidden)$('use').textContent=$('use').textContent.replace('Press E to','Tap to');
-  for(const c of[...cells,...shards])c.o.rotation.y+=dt*2;
+  for(const c of shards)c.o.rotation.y+=dt*2;
   if(crankOn)$('use').textContent=hint+'urn the crank ('+turns+'/3)';else if(mirrorOn)$('use').textContent=hint+'urn the mirror';
   if(sayTimer>0){sayTimer-=dt;if(sayTimer<=0)say('')}
   if(open)for(const l of gateLeaves)l.p.rotation.y+=(-l.sx*1.75-l.p.rotation.y)*Math.min(1,dt*.9);moveDoors(dt);
   for(const m of mirrors){m.g.rotation.y+=(m.turn*Math.PI/4-m.g.rotation.y)*Math.min(1,dt*8);m.lamp.emissive.set(m.at===m.goalStep?0x33ff66:0xff3333)}
   portalMat.emissiveIntensity=solved()?.55+Math.sin(clock*3)*.15:0;
-  memories.forEach((m,i)=>{m.o.rotation.y+=dt;m.o.position.y=1.2+Math.sin(clock*2+i)*.15});
+  memories.forEach((m,i)=>m.o.material.emissiveIntensity=.22+Math.sin(clock*2+i)*.1);
   flip.rotation.y+=dt*.2;doors.forEach((d,i)=>d.position.y=3+i%3*2+Math.sin(clock+i)*.6);
   // wake: rise from lying down
   const rise=mode==='title'?0:mode==='wake'?Math.min(1,t/4):1;
