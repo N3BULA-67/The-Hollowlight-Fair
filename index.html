@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Hollowlight Fair</title>
 <meta name="claude:search" content="A short first-person 3D mystery game set in an abandoned retro-futuristic amusement park. Walk a dark plaza, meet a small robot beside a waking carousel, choose how to treat it, and restore the power. An eerie, foggy, neon-lit playable prototype.">
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=IM+Fell+English&family=Limelight&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=IM+Fell+English&family=Limelight&family=Special+Elite&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#05060d;color:#f3ead8;font:16px/1.45 system-ui,sans-serif}
 canvas{display:block;touch-action:none}
@@ -16,7 +16,7 @@ h1{font:400 clamp(30px,8vw,62px)/1.1 Limelight,serif;color:#ffcf7a;text-shadow:0
 #top{top:12px;text-align:center;padding:0 16px;pointer-events:none}
 #goal{font-size:14px;opacity:.85}
 #guide{margin-top:8px;font-family:"IM Fell English",Georgia,serif;font-size:22px;letter-spacing:.02em;color:#7ffcff;text-shadow:0 2px 8px #000}
-#say{bottom:150px;text-align:center;padding:0 20px;font-size:19px;text-shadow:0 2px 8px #000;pointer-events:none}
+#say{bottom:150px;text-align:center;padding:0 20px;font-family:"Special Elite","Courier New",monospace;font-size:20px;line-height:1.45;text-shadow:0 2px 8px #000;pointer-events:none}
 #acts{bottom:90px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 #ticket{background:#e9ddbc;color:#33261a;border-radius:8px;padding:22px 28px;max-width:320px;transform:rotate(-2deg);border:3px double #8a5a36}
 #ticket p{font:600 30px/1.15 Caveat,cursive;margin:14px 0}
@@ -732,10 +732,12 @@ function dogStep(dt){
       dog.position.x+=(tx-dog.position.x)*k;dog.position.z+=(tz-dog.position.z)*k;
       if(saveT<2.2)face(px-dog.position.x,pz-dog.position.z);else face(Math.cos(a),-Math.sin(a))}
     else{if(!was7){objective();woof(true);tell('He wants you to follow him.',5)}
-      const dx=LUREX-dog.position.x,dz=LUREZ-dog.position.z,d=Math.hypot(dx,dz);
+      // go by way of the gap first, so he never runs through a wall
+      const near=dog.position.x*PU[0]+dog.position.z*PU[1]<6.95,gx=near?PU[0]*7.2+PU[1]*1.1:LUREX,gz=near?PU[1]*7.2-PU[0]*1.1:LUREZ,
+        dx=gx-dog.position.x,dz=gz-dog.position.z,d=Math.hypot(dx,dz);
       if(d>.15){const v=Math.min(d,3.4*dt);dog.position.x+=dx/d*v;dog.position.z+=dz/d*v;face(dx,dz)}
       else{face(px-dog.position.x,pz-dog.position.z);barkT-=dt;if(barkT<=0){barkT=2.2;woof(true)}}
-      if(d<1.5&&(Math.hypot(px-TRAPX,pz-TRAPZ)<2.4||px*PU[0]+pz*PU[1]>8.4))startFall()}}
+      if(!near&&d<1.5&&(Math.hypot(px-TRAPX,pz-TRAPZ)<2.4||px*PU[0]+pz*PU[1]>8.4))startFall()}}
   else if(mode==='explore'){saveT-=dt;if(saveT<=0){saveT=3+Math.random()*2;if(Math.hypot(pos.x-RUIN,pos.z+4.6)<11)sweep(900,620,.5,.05,'triangle')}}}
 function startFall(){mode='fall';fallT=0;for(const k in keys)keys[k]=false;say('CRACK! The floor gives way under all three of you.');sayTimer=3;goal('');
   sweep(700,90,2.2,.18);noise(1.2,900,.8,'lowpass',80)}
@@ -870,7 +872,7 @@ function use(){
 }
 $('use').onclick=use;
 let paused=false,hop=0,rising=0;
-const hint=matchMedia('(pointer:fine)').matches?'Press E to t':'T';
+const hint=matchMedia('(pointer:fine)').matches?'Press E to t':'Tap to t';
 const canPlay=()=>!paused&&!['title','wake','mount','ride','approach','ticket','climb','perch','zip','qte','fall','end'].includes(mode);
 function jump(){if(canPlay()&&!jumped&&(hop===0||(chute&&air<.18&&hop>-.35))){rising=4.6;jumped=chute;tone(330,.15,.05,'sine')}}
 $('tj').onpointerdown=jump;
@@ -882,7 +884,7 @@ $('leave').onclick=()=>ask(true);$('no').onclick=()=>ask(false);$('yes').onclick
 addEventListener('keydown',e=>{const key=e.key.toLowerCase();
   if(key==='m'&&mode!=='title'&&!paused){if(!e.repeat)showVolume($('vol').hidden);return}
   if(!$('vol').hidden){if(e.key==='Escape'){e.preventDefault();showVolume(false);return}if(e.target.closest&&e.target.closest('#vol'))return}
-  if(e.key==='Escape'){if(mode!=='title'){e.preventDefault();if(!e.repeat)ask(!paused)}return}if(paused)return;if(e.key===' '&&mode!=='title'&&mode!=='ticket'&&mode!=='end'){e.preventDefault();if(!e.repeat)jump();return}const k=e.key.toLowerCase();if(k.startsWith('arrow'))e.preventDefault();keys[k]=true;if(k==='e')use()});
+  if(e.key==='Escape'){if(mode!=='title'){e.preventDefault();if(!e.repeat)ask(!paused)}return}if(paused)return;if(e.key===' '&&mode!=='title'&&mode!=='ticket'&&mode!=='end'){e.preventDefault();if(!e.repeat)jump();return}const k=e.key.toLowerCase();if(k.startsWith('arrow'))e.preventDefault();keys[k]=true;if(k==='e'&&!e.repeat)use()});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 for(const b of document.querySelectorAll('#stick button[data-k]')){const k=b.dataset.k;
@@ -1017,6 +1019,7 @@ function step(dt){
   flash.intensity*=Math.max(0,1-dt*3);
   for(const r of rubble)if(r.o.visible){r.v.y-=12*dt;r.o.position.addScaledVector(r.v,dt);r.o.rotation.x+=r.v.z*dt;r.o.rotation.z+=r.v.x*dt;
     if(r.o.position.y<.15){r.o.position.y=.15;r.v.set(0,0,0)}}if(rocketOn)$('use').textContent='Press E to go in';if(wallOn)$('use').textContent='Press E to light the TNT';if(ladderOn)$('use').textContent='Press E to climb the ladder';if(zipOn)$('use').textContent=zipCable.visible?'Press E to grab the zipline':'Press E to hang the zipline and hook';if(dogOn)$('use').textContent='Press E to help the dog';
+  if(touch&&!$('use').hidden)$('use').textContent=$('use').textContent.replace('Press E to','Tap to');
   for(const c of[...cells,...shards])c.o.rotation.y+=dt*2;
   if(crankOn)$('use').textContent=hint+'urn the crank ('+turns+'/3)';else if(mirrorOn)$('use').textContent=hint+'urn the mirror';
   if(sayTimer>0){sayTimer-=dt;if(sayTimer<=0)say('')}
@@ -1040,7 +1043,7 @@ function saveGame(){try{
   if(mode==='end'){localStorage.removeItem(SAVE);return}
   if(!['ticket','repair','lit','explore'].includes(mode))return;
   localStorage.setItem(SAVE,JSON.stringify({mode,warm,turns,visited,dim,yaw,pitch,x:pos.x,z:pos.z,bx:bot.position.x,bz:bot.position.z,
-    spin:spin.rotation.y,dayTime,rainNight,ch,inTent,hasTnt,hasLighter,blown,zipped,ruin,dogSaved,chute,canSprint,across,cells:cells.map(c=>c.got),shards:shards.map(c=>c.got),got:memories.map(m=>m.got),mirrors:mirrors.map(m=>m.at)}))}catch(e){}}
+    nameIn,threeIn,spin:spin.rotation.y,dayTime,rainNight,ch,inTent,hasTnt,hasLighter,blown,zipped,ruin,dogSaved,chute,canSprint,across,cells:cells.map(c=>c.got),shards:shards.map(c=>c.got),got:memories.map(m=>m.got),mirrors:mirrors.map(m=>m.at)}))}catch(e){}}
 function loadSave(){try{const d=JSON.parse(localStorage.getItem(SAVE));return d&&d.mode&&Array.isArray(d.got)&&Array.isArray(d.mirrors)?d:null}catch(e){return null}}
 function restore(d){
   mode=d.mode;t=0;warm=d.warm;turns=d.turns;visited=d.visited;dim=d.dim;yaw=d.yaw;pitch=d.pitch;pos.set(d.x,1.7,d.z);cool=2;
@@ -1064,6 +1067,7 @@ function restore(d){
   if(zipped&&!d.zipped){pos.set(ROOM,1.7,6);bot.position.set(ROOM+2,0,7)}
   ruin=!!d.ruin;dogSaved=!!d.dogSaved;saveT=0;skyTo(ruin?RUIN:0);
   leaveChute();dogHome();canSprint=!!d.canSprint;across=false;
+  if(d.nameIn>0){nameIn=d.nameIn;chapterCard('CHAPTER TWO')}if(d.threeIn>0){threeIn=d.threeIn;chapterCard('CHAPTER THREE')}
   if(d.chute){enterChute(d.across?LEDGE-4:d.z<-75?-75:0);return}
   if(ch&&mode==='explore')objective();
   if(dim){scene.background.set(0x5a2a55);scene.fog.color.copy(scene.background)}
