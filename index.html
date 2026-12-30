@@ -22,6 +22,10 @@ h1{font:400 clamp(30px,8vw,62px)/1.1 Limelight,serif;color:#ffcf7a;text-shadow:0
 #ticket p{font:600 28px/1.3 "Dancing Script","Segoe Script","Brush Script MT",cursive;margin:14px 0}
 #stick{position:fixed;left:18px;bottom:18px;width:64px;height:64px;display:none;grid-template:repeat(2,32px)/repeat(3,32px);gap:2px}
 #stick button{padding:0;width:32px;height:32px;user-select:none;touch-action:none}
+#dead{position:fixed;inset:0;z-index:40;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px;font-family:"IM Fell English",Georgia,serif}
+#dead[hidden]{display:none}#dead svg{width:min(320px,70vw,42vh);height:auto;filter:drop-shadow(0 0 26px rgba(220,20,30,.45))}
+#dead h2{margin:0;font-weight:400;font-size:clamp(34px,8vw,62px);color:#e3161d;letter-spacing:.04em}
+#dead p{margin:0;font-size:22px;color:#e9dccd}#dead button{margin-top:14px}
 #learn{top:24%;text-align:center;pointer-events:none;text-shadow:0 3px 12px #000}
 #learn small{display:block;letter-spacing:.3em;color:#7ffcff}#learn b{display:block;font:400 52px/1.1 Limelight,serif;color:#ffcf7a}#learn span{font-size:22px}
 #chapter{top:0;padding:96px 0 60px;text-align:center;pointer-events:none;animation:flash 3.2s ease-out forwards}
@@ -94,6 +98,23 @@ h1{font:400 clamp(30px,8vw,62px)/1.1 Limelight,serif;color:#ffcf7a;text-shadow:0
   <p id="qmsg" role="status" style="margin:0;min-height:1.5em;color:#7ffcff"></p>
   <p style="font-size:13px;opacity:.7">Press Esc to step back</p>
 </div>
+<div id="dead" hidden><svg viewBox="0 0 320 300" role="img" aria-label="Red pirate skull and crossbones">
+<defs><radialGradient id="sk" cx=".38" cy=".26" r=".85"><stop offset="0" stop-color="#ff6a55"/><stop offset=".35" stop-color="#d8161c"/><stop offset=".75" stop-color="#8d0710"/><stop offset="1" stop-color="#4a0207"/></radialGradient>
+<linearGradient id="bn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8382f"/><stop offset=".5" stop-color="#a60b13"/><stop offset="1" stop-color="#560309"/></linearGradient></defs>
+<g transform="translate(160 196) rotate(32) scale(1.08)"><g id="bone"><path d="M-118-9C-60-6 60-6 118-9C121-24 141-27 147-14C152-4 144 1 138 0C147 2 152 10 146 18C137 29 120 22 118 9C60 6-60 6-118 9C-120 22-137 29-146 18C-152 10-147 2-138 0C-144 1-152-4-147-14C-141-27-121-24-118-9Z" fill="url(#bn)" stroke="#1c0203" stroke-width="5" stroke-linejoin="round"/>
+<path d="M-105-3C-50-1 40-2 100-4" fill="none" stroke="#ff8a7a" stroke-width="2" stroke-linecap="round" opacity=".55"/></g></g><g transform="translate(160 196) rotate(-32) scale(1.08)"><use href="#bone"/></g>
+<path d="M104 196C100 222 108 238 118 250C130 268 190 268 202 250C212 238 220 222 216 196C200 214 120 214 104 196Z" fill="url(#sk)" stroke="#1c0203" stroke-width="6" stroke-linejoin="round"/>
+<path d="M160 14C92 14 52 62 54 120C55 144 62 158 72 168C66 186 76 198 98 198C104 210 114 214 124 210C140 216 180 216 196 210C206 214 216 210 222 198C244 198 254 186 248 168C258 158 265 144 266 120C268 62 228 14 160 14Z" fill="url(#sk)" stroke="#1c0203" stroke-width="6" stroke-linejoin="round"/>
+<path d="M88 62C104 38 134 28 162 29" fill="none" stroke="#ffb0a0" stroke-width="7" stroke-linecap="round" opacity=".55"/>
+<path d="M76 92C66 116 68 138 80 154" fill="none" stroke="#3d0105" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+<g fill="#120102" stroke="#4d0308" stroke-width="5" stroke-linejoin="round"><path d="M80 112C96 106 126 118 143 134C148 158 132 176 108 174C84 172 70 146 80 112Z"/><path d="M240 112C224 106 194 118 177 134C172 158 188 176 212 174C236 172 250 146 240 112Z"/>
+<path d="M160 160C152 170 142 184 146 191C151 197 157 189 160 185C163 189 169 197 174 191C178 184 168 170 160 160Z"/></g>
+<path d="M76 106C98 96 128 108 150 128M244 106C222 96 192 108 170 128" fill="none" stroke="#2b0103" stroke-width="9" stroke-linecap="round"/>
+<path d="M184 18L172 44L188 58L176 80L184 92M188 58L204 66" fill="none" stroke="#230103" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M76 168C92 180 108 182 122 178M244 168C228 180 212 182 198 178" fill="none" stroke="#3d0105" stroke-width="4" stroke-linecap="round"/>
+<path d="M112 202C140 196 180 196 208 202L204 252C180 262 140 262 116 252Z" fill="#160102"/>
+<g fill="url(#sk)" stroke="#1c0203" stroke-width="2.5" stroke-linejoin="round"><path d="M116 204q9-3 17 0l-2 20q-6 6-12 0Z"/><path d="M134 204q9-3 17 0l-2 20q-6 6-12 0Z"/><path d="M152 204q9-3 17 0l-2 20q-6 6-12 0Z"/><path d="M170 204q9-3 17 0l-2 20q-6 6-12 0Z"/><path d="M120 232q8 5 15 0l-2 14q-5 4-11 0Z"/><path d="M136 232q8 5 15 0l-2 14q-5 4-11 0Z"/><path d="M152 232q8 5 15 0l-2 14q-5 4-11 0Z"/><path d="M168 232q8 5 15 0l-2 14q-5 4-11 0Z"/></g>
+<path d="M114 254C136 266 184 266 206 254" fill="none" stroke="#ff8a7a" stroke-width="3" stroke-linecap="round" opacity=".45"/></svg><h2>You Have Died</h2><p id="deadhow"></p><button id="again">Start over</button></div>
 <div id="fade" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none"></div>
 <div id="chapter" class="o" hidden><b id="chaptext">CHAPTER TWO</b></div>
 <div id="photo" hidden role="dialog" aria-label="A memory"><div id="card"><div class="face front"><img id="pic" alt=""></div><div class="face back"><p id="writing"></p></div></div><button id="turn"></button></div>
@@ -931,8 +952,17 @@ function leaveChute(){wedgeLight.intensity=0;chute=false;chuteG.visible=false;du
 const WEDGE=EDGE-.85;
 function placeRock(moved){const sink=Math.max(0,Math.min(1,(EDGE+3-rockZ)/(EDGE+3-WEDGE)));boulder.position.set(CH,floorY(rockZ)+2.75-1.6*sink*sink,rockZ);boulder.rotation.x-=moved/2.9}
 function startChase(){if(chasing||across||!chute)return;chasing=true;rockZ=Math.min(rockZ,pos.z+16);chuteT=0;objective();tone(55,1.2,.3,'sawtooth');noise(1.5,500,.7,'lowpass',60)}
-function caught(){veil=1.4;const z=pos.z<-75?-75:0;pos.set(CH,1.7,z);lift=floorY(z);hop=0;rising=0;rockZ=z+17;check=[0,z];placeRunners();
-  noise(.8,300,.9,'lowpass',60);tell('The boulder caught you! Hold Q to sprint.',4)}
+// death: black screen, the skull, and how it happened. The saved game is wiped, so it is all to do again.
+let diedAt=0;
+function die(how){paused=true;mode='end';saveGame();diedAt=performance.now();for(const k in keys)keys[k]=false;drag=null;$('learn').hidden=true;$('use').hidden=true;
+  $('deadhow').textContent=how;$('dead').hidden=false;$('again').textContent=touch?'Start over':'Press E to start over';
+  tone(70,2.2,.4,'sawtooth');tone(52,2.6,.35,'sine')}
+// back to the very beginning
+function revive(){if($('dead').hidden||performance.now()-diedAt<700)return;location.reload()}
+$('again').onclick=revive;
+addEventListener('keydown',e=>{if($('dead').hidden)return;e.stopImmediatePropagation();e.preventDefault();
+  if(!e.repeat&&(e.key.toLowerCase()==='e'||e.key==='Enter'))revive()},true);
+function caught(){die('The boulder crushed you.')}
 // once the NEW MOVE flash has shown, sprint is yours everywhere, even in a new game
 let unlocked=false;try{unlocked=localStorage.getItem('hollow-sprint')==='1'}catch(e){}
 function unlockSprint(){unlocked=true;try{localStorage.setItem('hollow-sprint','1')}catch(e){}}
@@ -980,7 +1010,7 @@ function chuteStep(dt){
     if(pad&&pos.z<EDGE-.2)check=[pad[0],pad[1]];else if(pos.z>EDGE&&pos.z<EDGE+8)check=[0,EDGE+1.3]}
   else air+=dt;
   if(!sup&&hop===0&&rising===0)rising=-.01;
-  if(hop<-5){const [cx,cz]=check;pos.set(CH+cx,1.7,cz);lift=floorY(cz);hop=0;rising=0;veil=1.1;if(chasing&&cz>EDGE)rockZ=Math.max(rockZ,cz+12);tell('You slipped. Try that jump again.',3)}
+  if(hop<-5)die('You fell into the void.');
   if(!across&&pos.z<LEDGE-.3&&hop===0){across=true;chasing=false;$('learn').hidden=true;objective();woof(true);
     tell('You made it! All three of you. Look behind you.',4)}
   eerie(dt);
