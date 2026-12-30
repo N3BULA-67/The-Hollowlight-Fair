@@ -27,6 +27,9 @@ h1{font:400 clamp(30px,8vw,62px)/1.1 Limelight,serif;color:#ffcf7a;text-shadow:0
 #dead h2{margin:0;font-weight:400;font-size:clamp(34px,8vw,62px);color:#e3161d;letter-spacing:.04em}
 #dead p{margin:0;font-size:22px;color:#e9dccd}#dead button{margin-top:14px}
 body.cine #stick,body.cine #jump,body.cine #use,body.cine #dot{display:none!important}
+#notes{position:fixed;inset:0;z-index:30;background:rgba(5,3,6,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px}
+#notes[hidden]{display:none}#notes .sheet{background:#e6dcc0;color:#2a1d14;width:min(520px,92vw);max-height:70vh;overflow:auto;padding:28px 34px;box-shadow:0 14px 50px #000,inset 0 0 60px rgba(110,80,40,.45);font-family:"Special Elite","Courier New",monospace;font-size:19px;line-height:1.5;transform:rotate(-.7deg)}
+#notes p{margin:0;white-space:pre-line}#notes p.paint{color:#8d0b12;font-size:28px;text-align:center;font-weight:700}
 #learn{top:24%;text-align:center;pointer-events:none;text-shadow:0 3px 12px #000}
 #learn small{display:block;letter-spacing:.3em;color:#7ffcff}#learn b{display:block;font:400 52px/1.1 Limelight,serif;color:#ffcf7a}#learn span{font-size:22px}
 #chapter{top:0;padding:96px 0 60px;text-align:center;pointer-events:none;animation:flash 3.2s ease-out forwards}
@@ -115,6 +118,7 @@ body.cine #stick,body.cine #jump,body.cine #use,body.cine #dot{display:none!impo
 <path d="M112 202C140 196 180 196 208 202L204 252C180 262 140 262 116 252Z" fill="#160102"/>
 <g fill="url(#sk)" stroke="#1c0203" stroke-width="2.5" stroke-linejoin="round"><path d="M116 204q9-3 17 0l-2 20q-6 6-12 0Z"/><path d="M134 204q9-3 17 0l-2 20q-6 6-12 0Z"/><path d="M152 204q9-3 17 0l-2 20q-6 6-12 0Z"/><path d="M170 204q9-3 17 0l-2 20q-6 6-12 0Z"/><path d="M120 232q8 5 15 0l-2 14q-5 4-11 0Z"/><path d="M136 232q8 5 15 0l-2 14q-5 4-11 0Z"/><path d="M152 232q8 5 15 0l-2 14q-5 4-11 0Z"/><path d="M168 232q8 5 15 0l-2 14q-5 4-11 0Z"/></g>
 <path d="M114 254C136 266 184 266 206 254" fill="none" stroke="#ff8a7a" stroke-width="3" stroke-linecap="round" opacity=".45"/></svg><h2>You Have Died</h2><p id="deadhow"></p><button id="again">Start over</button></div>
+<div id="notes" hidden><div class="sheet"><p id="notetext"></p></div><button id="turnpage">Turn the page</button></div>
 <div id="fade" style="position:fixed;inset:0;background:#000;opacity:0;pointer-events:none"></div>
 <div id="chapter" class="o" hidden><b id="chaptext">CHAPTER TWO</b></div>
 <div id="photo" hidden role="dialog" aria-label="A memory"><div id="card"><div class="face front"><img id="pic" alt=""></div><div class="face back"><p id="writing"></p></div></div><button id="turn"></button></div>
@@ -1080,6 +1084,7 @@ function nearItem(){
     if(!hasLighter&&lighter.visible&&by(lighter))return{label:'pick up the lighter',ready:true,take(){hasLighter=true;lighter.visible=false;tone(880,1,.12,'sine');tell('A brass lighter. It still sparks.',4);objective()}}}
   return null}
 function use(){
+  if(mode==='isle'){isleUse();return}
   const item=nearItem();if(item){if(item.ready)item.take();return}
   if(rocketReady()){goMoon(true);return}
   if(nearLadder()){startClimb();return}
@@ -1156,7 +1161,7 @@ function walkBot(target,dt,v){const dx=target.x-bot.position.x,dz=target.z-bot.p
   bot.position.y+=(0-bot.position.y)*Math.min(1,dt*3);return d}
 
 function step(dt){
-  clock+=dt;t+=dt;nameStep(dt);threeStep(dt);skyStep(dt);rainStep(dt);dogStep(dt);chuteStep(dt);sfxStep(dt);
+  clock+=dt;t+=dt;stalkStep(dt);nameStep(dt);threeStep(dt);skyStep(dt);rainStep(dt);dogStep(dt);chuteStep(dt);sfxStep(dt);
   if(mode!=='title'){
     // arrow keys look around
     yaw+=((keys.arrowleft?1:0)-(keys.arrowright?1:0))*1.8*dt;
@@ -1373,11 +1378,14 @@ function buildEnding(){
   for(let i=0;i<60;i++){const x=rnd(-12,12),z=rnd(-8,8);if(Math.hypot(x,z)>2.4)rock(x,.02,z,rnd(.05,.22))}
   // seven worlds, each a rock torn from the ground with its ride on top; their lights come on one at a time
   const paints={};
-  const paint=(col,o={})=>{const key=col+JSON.stringify(o);if(!paints[key]){const m=new T.MeshStandardMaterial({color:col,roughness:.7,metalness:.1,envMapIntensity:.25,emissive:col,emissiveIntensity:.07,...o});weather(m,'solid');paints[key]=m}return paints[key]};
+  const paint=(col,o={})=>{const key=col+JSON.stringify(o);if(!paints[key]){const m=new T.MeshStandardMaterial({color:col,roughness:.7,metalness:.1,envMapIntensity:.3,emissive:col,emissiveIntensity:.035,...o});
+      if(!(o.metalness>.4)&&!o.side&&col!==0x120d14){const n=col===0x8a4f43||col===0xb9ad9c?'brick':'hardwood2';m.map=photo(n+'_diffuse',2,2);m.bumpMap=photo(n+'_bump',2,2);m.bumpScale=.04;m.color.multiplyScalar(1.45)}
+      weather(m,'solid');paints[key]=m}return paints[key]};
+  const solid=c=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.35,roughness:.4});
   const iron=paint(0x6b5650,{metalness:.55,roughness:.5}),red=paint(0x9c2f2c),cream=paint(0xd9c8a4),teal=paint(0x2f6f73),brass=paint(0xc08a3a,{metalness:.8,roughness:.35}),
     wood=paint(0x6e452c),slate=paint(0x39405a,{flatShading:true}),plank=paint(0x5a4a5e),brickm=paint(0x8a4f43),pale=paint(0xb9ad9c),night=paint(0x120d14),grass=paint(0x3f5a2c,{roughness:1,flatShading:true});
   const UP=new T.Vector3(0,1,0);
-  const worlds=[0xffb14a,0x56e6ff,0xff4f5e,0xb57bff,0x6dff9a,0x5c8cff,0xff86d2].map((col,i)=>{
+  const make=(col,i,bare)=>{
     const a=(i-3)*.19,d=i%2?70:60,w=new T.Group();w.position.set(Math.sin(a)*d,i%2?2:-4,-Math.cos(a)*d);w.rotation.y=-a+(i-3)*-.07;w.scale.setScalar(.82);g.add(w);
     const lit=new T.MeshBasicMaterial({color:0x0a0810,fog:false});
     const add=(geo,m,x,y,z=0)=>mesh(geo,m,x,y,z,w),dot=(x,y,z=.3,r=.28)=>add(ball(r*.9),lit,x,y,z);
@@ -1386,16 +1394,15 @@ function buildEnding(){
     // the island: craggy rock underneath, turf and boulders on top, a few pieces drifting below
     const under=new T.CylinderGeometry(7.2,.4,9.5,18,7),up=under.attributes.position;
     for(let n=0;n<up.count;n++){const x=up.getX(n),y=up.getY(n),z=up.getZ(n),j=1+.2*Math.sin(x*2.1+y*1.3+i)+.16*Math.sin(z*2.7-y*2.2)+.1*Math.sin((x+z)*5+y*4);if(y<4.6)up.setXYZ(n,x*j,y+.35*Math.sin(x*3+z*2),z*j)}
-    under.computeVertexNormals();add(under,stone,0,-4.7);add(cyl(7.3,7.1,.5),grass,0,.2);add(cyl(6.2,6.2,.25),pale,0,.5);
+    if(!bare){under.computeVertexNormals();add(under,stone,0,-4.7);add(cyl(7.3,7.1,.5),grass,0,.2);add(cyl(6.2,6.2,.25),pale,0,.5);
     for(let n=0;n<14;n++){const b=n/14*6.283;rockAt(w,Math.cos(b)*rnd(6.4,7.2),rnd(-.3,.4),Math.sin(b)*rnd(6.4,7.2),rnd(.45,1))}
-    for(let n=0;n<4;n++)rockAt(w,rnd(-6,6),rnd(-13,-8),rnd(-3,3),rnd(.3,.9));
+    for(let n=0;n<4;n++)rockAt(w,rnd(-6,6),rnd(-13,-8),rnd(-3,3),rnd(.3,.9))}
     if(i===0){ // carousel
       add(cyl(5,5.2,.5),wood,0,.85);add(cyl(1,1.1,4.6),teal,0,3.3);
       for(let k=0;k<16;k++){const b=k/16*6.283,c=b+6.283/16;add(new T.CylinderGeometry(.35,5.4,2.9,6,1,true,b,6.283/16),k%2?cream:red,0,7);
         add(box(1.95,.65,.14),k%2?red:cream,Math.sin(b+.196)*5.25,5.35,Math.cos(b+.196)*5.25).rotation.y=b+.196;dot(Math.sin(c)*5.45,5.05,Math.cos(c)*5.45,.2)}
       for(let k=0;k<8;k++){const b=k/8*6.283,x=Math.sin(b)*4,z=Math.cos(b)*4,y=2.3+(k%2)*.6;bar(brass,[x,1.1,z],[x,5.6,z],.09);
-        const h=add(ball(.55),k%2?pale:cream,x,y,z);h.scale.set(1.5,.85,.7);h.rotation.y=b;const hx=x+Math.cos(b)*.8,hz=z-Math.sin(b)*.8;bar(cream,[x+Math.cos(b)*.45,y+.1,z-Math.sin(b)*.45],[hx,y+.8,hz],.2);add(ball(.28),cream,hx,y+.9,hz);
-        for(const s of[-.45,.45])bar(cream,[x+Math.cos(b)*s,y-.2,z-Math.sin(b)*s],[x+Math.cos(b)*s*1.5,y-1,z-Math.sin(b)*s*1.5],.09)}
+        const h=horses[k].h.clone();for(const c of h.children.slice())if(c.isLight)h.remove(c);h.position.set(x,y-1.6,z);h.rotation.set(0,b,0);h.scale.setScalar(1.15);w.add(h)}
       bar(brass,[0,8.3,0],[0,10,0],.1);dot(0,10.1,0,.45)}
     else if(i===1){ // ferris wheel
       const cy=8;for(const z of[-.8,.8]){add(new T.TorusGeometry(5.6,.16,8,56),iron,0,cy,z);add(new T.TorusGeometry(4.2,.1,6,48),iron,0,cy,z);
@@ -1431,17 +1438,32 @@ function buildEnding(){
       add(sail,paint(0xcabf9f,{side:T.DoubleSide,roughness:.95}),0,7,.2);
       for(const z of[-2,2]){for(const x of[-4.2,4.2])bar(teal,[x,.6,z*1.25],[0,11,z*.75],.25);bar(teal,[-2.5,5,z],[2.5,5,z],.11)}bar(iron,[0,11,-1.7],[0,11,1.7],.3);
       for(const x of[-3,0,3])bar(iron,[0,11,0],[x,4.6,0],.07);for(let k=0;k<9;k++){const u=k/8*2-1;dot(u*4.3,2.5+u*u*2.6,1.6,.19)}dot(0,11.6,0,.35)}
-    else{ // clock tower
-      add(box(4.6,1.2,4.6),pale,0,1.2);add(box(3.6,6,3.6),brickm,0,4.8);add(box(4.1,.45,4.1),pale,0,8);add(box(3.3,3.4,3.3),brickm,0,9.9);add(box(4,.45,4),pale,0,11.8);
-      for(const x of[-1.75,1.75])for(const z of[-1.75,1.75]){add(box(.45,6.2,.45),pale,x,4.8,z);add(new T.ConeGeometry(.45,1.7,4),slate,x,12.9,z)}
-      add(new T.ConeGeometry(2.4,4.4,4),slate,0,14.2).rotation.y=.785;bar(brass,[0,16.2,0],[0,17.3,0],.07);dot(0,17.4,0,.35);
-      add(cyl(1.35,1.35,.14,28),brass,0,9.9,1.68).rotation.x=Math.PI/2;add(cyl(1.12,1.12,.14,28),cream,0,9.9,1.73).rotation.x=Math.PI/2;bar(night,[0,9.9,1.86],[0,10.75,1.86],.07);bar(night,[0,9.9,1.86],[.6,9.6,1.86],.09);
-      for(let k=0;k<12;k++){const b=k/12*6.283;dot(Math.cos(b)*1.35,9.9+Math.sin(b)*1.35,1.85,.13)}
-      for(const [x,y] of[[-.8,3.4],[.8,3.4],[-.8,6],[.8,6]]){add(box(.62,1.2,.08),lit,x,y,1.82);add(cyl(.31,.31,.08,16),lit,x,y+.6,1.82).rotation.x=Math.PI/2}
-      add(box(1.2,1.6,.1),night,0,1.4,2.32)}
+    else{ // the lab
+      const F=.625,steel=paint(0x6a7078,{metalness:.7,roughness:.4}),glowG=solid(0x4dff9a),glowP=solid(0xc070ff),glass=new T.MeshStandardMaterial({color:0x6fa8a0,transparent:true,opacity:.22,roughness:.25,metalness:.1,envMapIntensity:.3,depthWrite:false});
+      add(box(7,.12,5),steel,0,F+.02);
+      add(box(7,3.4,.3),brickm,0,F+1.7,-2.5);for(const x of[-3.35,3.35])add(box(.3,3.4,5),brickm,x,F+1.7);
+      for(const s of[-1,1]){add(box(2.4,.9,.3),brickm,s*2.3,F+.45,2.5);add(box(2.4,.8,.3),brickm,s*2.3,F+3,2.5);for(const x of[1.2,2.3,3.4])add(box(.2,1.7,.34),steel,s*x,F+1.75,2.5);add(box(2.2,1.7,.06),glass,s*2.3,F+1.75,2.5)}
+      add(box(2.2,.55,.34),steel,0,F+3.12,2.5);for(const x of[-1.05,1.05])add(box(.16,2.9,.4),steel,x,F+1.45,2.5);
+      add(box(7.5,.3,5.5),slate,0,F+3.55);add(box(7.1,.18,5.1),steel,0,F+3.34);for(const x of[-2,2])add(box(1.6,.06,.3),glowG,x,F+3.22);
+      // the sign over the door
+      const c=document.createElement('canvas');c.width=512;c.height=128;const q=c.getContext('2d');q.fillStyle='#10201c';q.fillRect(0,0,512,128);q.strokeStyle='#6dffb0';q.lineWidth=8;q.strokeRect(10,10,492,108);q.fillStyle='#b8ffd8';q.font='700 70px Limelight,Georgia,serif';q.textAlign='center';q.textBaseline='middle';q.fillText('THE LAB',256,68);
+      add(new T.PlaneGeometry(3.2,.8),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}),0,F+4.15,2.78);add(box(3.4,.95,.1),steel,0,F+4.15,2.7);
+      // roof: dome, chimney, aerial and the coil
+      add(new T.SphereGeometry(1.5,28,14,0,6.283,0,1.571),steel,-1.8,F+3.7,-.6);bar(brass,[-1.8,F+4.8,-.6],[-.5,F+6,.4],.2);
+      add(cyl(.34,.42,2,12),brickm,2.6,F+4.7,-1.6);add(cyl(.5,.5,.18,12),steel,2.6,F+5.75,-1.6);
+      bar(iron,[1.4,F+3.7,.2],[1.4,F+6.6,.2],.14);for(let k=0;k<5;k++)add(new T.TorusGeometry(.62-k*.08,.09,8,24),brass,1.4,F+4.4+k*.42,.2).rotation.x=Math.PI/2;dot(1.4,F+6.85,.2,.42);
+      // glowing tanks, pipes, benches full of glassware and a console
+      for(const [x,m] of[[-2.6,glowG],[2.6,glowP]]){add(cyl(.45,.45,1.7,20),m,x,F+1.15,-1.75).scale.setScalar(.92);add(cyl(.52,.52,2,20),glass,x,F+1.2,-1.75);for(const y of[.15,2.25])add(cyl(.6,.6,.25,20),steel,x,F+y,-1.75);bar(brass,[x,F+2.3,-1.75],[x,F+3.3,-1.75],.09)}
+      bar(brass,[-2.6,F+2.95,-2.2],[2.6,F+2.95,-2.2],.09);
+      for(const [x,z,wd,dp] of[[0,-1.95,3.4,.8],[-2.75,.5,.8,2.2]]){add(box(wd,.12,dp),wood,x,F+1,z);for(const sx of[-1,1])for(const sz of[-1,1])add(box(.1,1,.1),iron,x+sx*(wd/2-.1),F+.5,z+sz*(dp/2-.1))
+        for(let n=0;n<6;n++){const u=(n+.5)/6-.5,fx=x+(wd>dp?u*(wd-.3):0),fz=z+(wd>dp?0:u*(dp-.3)),m=n%2?glowP:glowG;
+          if(n%3===0){add(new T.ConeGeometry(.17,.34,14),glass,fx,F+1.23,fz);add(new T.ConeGeometry(.12,.18,14),m,fx,F+1.16,fz)}else if(n%3===1){add(ball(.14),glass,fx,F+1.2,fz);add(ball(.09),m,fx,F+1.17,fz);add(cyl(.035,.035,.22,8),glass,fx,F+1.38,fz)}else{add(cyl(.05,.05,.4,10),glass,fx,F+1.27,fz);add(cyl(.035,.035,.24,10),m,fx,F+1.2,fz)}}}
+      add(box(.7,1.2,1.6),steel,2.85,F+.6,.5);add(box(.08,.8,1.2),night,2.5,F+1.65,.5);for(let n=0;n<4;n++)add(box(.04,.07,.3+(n%3)*.25),glowG,2.45,F+1.4+n*.17,.5);
+      add(box(2.2,1.2,.06),night,0,F+2.1,-2.32);for(let n=0;n<6;n++)add(box(.4+(n*7%5)*.3,.035,.03),pale,-.3+(n%3)*.25,F+1.7+n*.16,-2.27)}
     const halo=glowSprite(col,19);halo.position.set(0,6,-5);w.add(halo);
-    for(let n=0;n<5;n++){const m=glowSprite(0xb89ab8,1);m.material.blending=T.NormalBlending;m.material.opacity=.11;m.scale.set(rnd(12,20),rnd(3,5),1);m.position.set(rnd(-8,8),rnd(-10,-5),rnd(3,7));w.add(m)}
-    return{lit,halo,col:new T.Color(col),on:0}});
+    for(let n=0;!bare&&n<5;n++){const m=glowSprite(0xb89ab8,1);m.material.blending=T.NormalBlending;m.material.opacity=.11;m.scale.set(rnd(12,20),rnd(3,5),1);m.position.set(rnd(-8,8),rnd(-10,-5),rnd(3,7));w.add(m)}
+    return{group:w,lit,halo,col:new T.Color(col),on:0}};
+  const worlds=[0xffb14a,0x56e6ff,0xff4f5e,0xb57bff,0x6dff9a,0x5c8cff,0xff86d2].map((c,i)=>make(c,i));
   // your hand, and the dog's tongue
   const hand=new T.Group();g.add(hand);const skin=new T.MeshStandardMaterial({color:0xc9906e,roughness:.7,envMapIntensity:.2}),sleeve=new T.MeshStandardMaterial({color:0x2b385e,roughness:.9});
   mesh(box(.13,.045,.13),skin,0,0,0,hand);
@@ -1449,7 +1471,7 @@ function buildEnding(){
   const th=mesh(cyl(.018,.015,.09),skin,-.085,-.005,-.02,hand);th.rotation.set(Math.PI/2,0,-.7);
   mesh(cyl(.048,.04,.12),skin,0,0,.11,hand).rotation.x=Math.PI/2;mesh(cyl(.075,.06,.45),sleeve,0,0,.38,hand).rotation.x=Math.PI/2;
   const tongue=mesh(box(.075,.018,.17),new T.MeshStandardMaterial({color:0xe2646e,roughness:.45}),0,-.13,.33,dogHead);tongue.visible=false;
-  return{g,worlds,hand,tongue}}
+  return{g,worlds,hand,tongue,make}}
 function tonySays(line){
   const vol=fxBus?Math.min(1,fxBus.gain.value):1,sub=()=>{say('"'+line+'"')},S=window.speechSynthesis;
   sweep(520,300,.18,.05,'square');
@@ -1457,6 +1479,7 @@ function tonySays(line){
   const u=new SpeechSynthesisUtterance(line);u.lang='en-US';u.pitch=.6;u.rate=.82;u.volume=vol;u.onerror=sub;S.cancel();S.speak(u)}
 try{speechSynthesis.getVoices()}catch(e){}
 function startEnding(){
+  stalk.on=false;clown.visible=false;
   mode='cine';cineT=0;cineBeat={};saveGame();document.body.classList.add('cine');goal('');say('');$('guide').textContent='';
   for(const k in keys)keys[k]=false;for(const i of['qte','learn','use','tq','tj'])$(i).hidden=true;
   set=buildEnding();scene.add(bot,dog);bot.visible=true;dog.visible=true;botLight.intensity=.5;paper.visible=false;rain.visible=false;lunar.visible=sunBall.visible=false;nightStars.visible=false;
@@ -1507,16 +1530,238 @@ function cineStep(dt){
   if(c>37.6)once('bark',()=>{woof(true);setTimeout(()=>woof(false),260)});
   // out of the white at the start, into black at the end
   const f=$('fade');if(c<2.5){f.style.opacity=1-ease(.2,2.5)}else{f.style.background='#000';f.style.opacity=ease(39.5,42)}
-  if(c>42.2)showEnd()}
+  if(c>42.2){cam.fov=70;cam.updateProjectionMatrix();startIsles(0)}}
+// ---- after the ending: dig out the portal, then cross the seven worlds ----
+const ISLE=-3200,RIDE=[8.9,9.4,11.3,7.4,4.2,10.6,4.2];
+let stage=0,quests=null,isleGroup=null,isleFade=0,isleTime=0,leaving=0;
+const isleLamp=new T.PointLight(0xffc48a,0,30);scene.add(isleLamp);
+const isleX=()=>stage?ISLE:END;
+const solidM=(col,o={})=>new T.MeshStandardMaterial({color:col,roughness:.6,metalness:.2,envMapIntensity:.25,emissive:col,emissiveIntensity:.12,...o});
+function makePortal(parent,x,z){const p=new T.Group();p.position.set(x,0,z);parent.add(p);
+  const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d');q.translate(128,128);
+  for(let n=0;n<260;n++){const a=n*.21,r=n*.47;q.fillStyle='hsla('+(180+n%90)+',95%,'+(45+n%35)+'%,.55)';q.beginPath();q.arc(Math.cos(a)*r,Math.sin(a)*r,5+n*.05,0,7);q.fill()}
+  const disc=mesh(new T.CircleGeometry(1.35,40),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,side:T.DoubleSide,fog:false}),0,1.6,0,p);
+  mesh(new T.TorusGeometry(1.45,.17,12,48),solidM(0x57e6d8,{emissiveIntensity:.8}),0,1.6,0,p);
+  const h=glowSprite(0x57e6d8,6);h.position.set(0,1.6,-.2);h.material.opacity=.5;p.add(h);p.userData.disc=disc;p.visible=false;return p}
+function openPortal(){if(quests.portal.visible)return;quests.portal.visible=true;sweep(120,900,1.4,.12,'sine');noise(1.6,400,.3,'bandpass',2600);tell('A portal opens.',3)}
+// something you can use with E; y is where it floats, if it floats
+function spot(x,z,o,label,act,y){const s={x,z,o,label,act,y,off:false};o.position.set(x,o.position.y,z);quests.g.add(o);quests.spots.push(s);return s}
+const thing=(...parts)=>{const g=new T.Group();for(const [geo,m,x,y,z,rz] of parts){const k=mesh(geo,m,x||0,y||0,z||0,g);if(rz)k.rotation.z=rz}return g};
+const around=(n,r,turn=.5)=>Array.from({length:n},(_,k)=>{const a=(k+turn)/n*6.283;return[Math.sin(a)*r,Math.cos(a)*r]});
+function finishQuest(){quests.done=true;if(quests.world)quests.world.lit.color.copy(quests.world.col);tone(523,1.2,.15,'sine');tone(659,1.4,.12,'sine');tone(784,1.8,.12,'sine');openPortal()}
+const count5=(have,of,what)=>{if(have<of)tell(have+' of '+of+' '+what+'.',2);else finishQuest()};
+function buildStage(n){
+  if(isleGroup){scene.remove(isleGroup);isleGroup=null}
+  const g=new T.Group();isleGroup=g;scene.add(g);g.position.x=n?ISLE:END;
+  quests={g,spots:[],done:false,have:0,portal:null,tick:null,world:null,goal:()=>'',line:''};
+  const stoneM=solidM(0x6a5f58,{flatShading:true,emissiveIntensity:.03}),iron=solidM(0x4a4650,{metalness:.7}),gold=solidM(0xe8b84a,{metalness:.8,emissiveIntensity:.35}),
+    wood=solidM(0x7a4a2c,{metalness:0}),dim2=solidM(0x55505c,{emissiveIntensity:.05});
+  if(!n){ // the hilltop: a heap of rock over something that hums
+    quests.portal=makePortal(g,0,-5.6);const rocks=[];
+    for(let k=0;k<12;k++){const a=k*2.4,r=.25+k*.13,m=mesh(new T.IcosahedronGeometry(.75-k*.02,1),stoneM,Math.cos(a)*r,Math.max(.25,1.7-k*.14),-5.6+Math.sin(a)*r*.7,g);m.rotation.set(k,k*2,k*3);rocks.push(m)}
+    const s=spot(0,-4.2,new T.Group(),'dig',()=>{const m=rocks.shift();if(!m)return;const side=rocks.length%2?1:-1;m.userData.v=[side*(2.5+Math.random()*2),3.5,1+Math.random()*2];quests.loose.push(m);
+      noise(.4,500,.35,'lowpass',90);if(rocks.length){tell(rocks.length>8?'The rocks are loose. Something glows under them.':'',2)}else{s.off=true;finishQuest()}});s.r=2.6;
+    quests.loose=[];quests.tick=dt=>{for(const m of quests.loose){const v=m.userData.v;if(!v)continue;m.position.x+=v[0]*dt;m.position.y+=v[1]*dt;m.position.z+=v[2]*dt;v[1]-=13*dt;m.rotation.x+=dt*4;
+        if(m.position.y<.2){m.position.y=.2;m.userData.v=null}}};
+    quests.goal=()=>quests.done?'Walk into the portal':'Dig up the rocks ('+(12-rocks.length)+'/12)';quests.line=()=>quests.done?'Stay close. I do not know where it goes.':'Do you hear that hum? It is under those rocks.';return}
+  // an island: rock underneath, turf on top, its ride in the middle
+  const under=new T.CylinderGeometry(20,1,22,26,8),q=under.attributes.position;
+  for(let k=0;k<q.count;k++){const x=q.getX(k),y=q.getY(k),z=q.getZ(k),j=1+.14*Math.sin(x*.8+y*.5+n)+.1*Math.sin(z*1.1-y*.9)+.06*Math.sin((x+z)*2+y*1.7);if(y<10.5)q.setXYZ(k,x*j,y,z*j)}
+  under.computeVertexNormals();
+  const paving=surface('brick',10,10,{color:0x605c5a,roughnessMap:wet,roughness:1,metalness:.08,envMapIntensity:.22}),boards=surface('hardwood2',9,9,{color:0x5c4234,envMapIntensity:.2});
+  weather(paving,'ground');weather(boards,'ground');weather(stoneM,'solid');
+  mesh(under,stoneM,0,-11.3,0,g);mesh(cyl(20.1,19.8,.6),paving,0,-.32,0,g);
+  if(n<7)mesh(new T.RingGeometry(RIDE[n-1]+.4,RIDE[n-1]+3.6,64),boards,0,.012,0,g).rotation.x=-Math.PI/2;
+  const post=solidM(0x1c1a22,{metalness:.8,emissiveIntensity:0}),bulbM=new T.MeshStandardMaterial({color:0xffd49a,emissive:0xffa040,emissiveIntensity:1});
+  const posts=around(8,18.8,.5);
+  posts.forEach(([x,z],k)=>{mesh(cyl(.07,.13,4.2),post,x,2.1,z,g);mesh(box(.42,.5,.42),bulbM,x,4.4,z,g);mesh(new T.ConeGeometry(.42,.34,4),post,x,4.85,z,g).rotation.y=.785;
+    const h=glowSprite(0xffa850,3.4);h.position.set(x,4.4,z);h.material.opacity=.6;g.add(h);
+    // a string of bulbs sagging to the next lamp (not across the way to the portal)
+    const [x2,z2]=posts[(k+1)%8];for(let j=1;j<14;j++){const u=j/14;mesh(ball(.07),bulbM,x+(x2-x)*u,4.1-Math.sin(u*Math.PI)*.9,z+(z2-z)*u,g)}});
+  for(let k=0;k<9;k++){const a=k/9*6.283+.35;branch(g,2.4,.22,3).position.set(Math.sin(a)*19.3,0,Math.cos(a)*19.3)}
+  dress(g,1100,18.4,(x,z)=>n===7?Math.abs(x)>6.2||Math.abs(z)>4.6:Math.hypot(x,z)>RIDE[n-1]+.3);
+  for(let k=0;k<30;k++){const a=k/30*6.283+.1,m=mesh(new T.IcosahedronGeometry(.5+(k*7%5)*.14,1),stoneM,Math.sin(a)*19.1,.2,Math.cos(a)*19.1,g);m.rotation.set(k,k*3,k*5)}
+  const w=set.make([0xffb14a,0x56e6ff,0xff4f5e,0xb57bff,0x6dff9a,0x5c8cff,0xff86d2][n-1],n-1,true);g.add(w.group);w.group.scale.setScalar(1.6);w.group.position.set(0,-1,0);w.group.rotation.set(0,0,0);quests.world=w;
+  w.halo.material.opacity=.3;w.lit.color.set(0x6a5a60);if(n===7)w.lit.color.copy(w.col);
+  if(n<7)quests.portal=makePortal(g,0,-16);
+  const R0=RIDE[n-1]+2.2;
+  if(n===1){let have=0;for(const [x,z] of around(5,R0+1.4)){const flame=solidM(0x3a3228,{emissiveIntensity:.05}),o=thing([cyl(.07,.09,1.5),iron,0,.75],[box(.42,.5,.42),flame,0,1.7],[new T.ConeGeometry(.4,.3,4),iron,0,2.1]);
+      const s=spot(x,z,o,'light the lantern',()=>{s.off=true;flame.color.set(0xffc060);flame.emissive.set(0xffa830);flame.emissiveIntensity=1.1;tone(523+have*130,1,.12,'sine');have++;count5(have,5,'lanterns')})}
+    quests.goal=()=>'Light the lanterns ('+have+'/5)';quests.line=()=>'This carousel has been waiting in the dark. Light its lanterns.'}
+  else if(n===2){let have=0;for(const [x,z] of around(4,R0+2.6,.35)){const o=thing([new T.TorusGeometry(.34,.11,6,10),gold,0,.14],[cyl(.11,.11,.16),gold,0,.14]);o.children[0].rotation.x=Math.PI/2;
+      for(let k=0;k<8;k++){const a=k/8*6.283,t=mesh(box(.16,.14,.16),gold,Math.cos(a)*.48,.14,Math.sin(a)*.48,o);t.rotation.y=-a}
+      const h=glowSprite(0xffd070,1.8);h.position.y=.4;h.material.opacity=.5;o.add(h);const s=spot(x,z,o,'pick up the gear',()=>{s.off=true;o.visible=false;tone(740+have*120,.8,.12,'sine');have++;count5(have,4,'gears')})}
+    quests.goal=()=>'Find the missing gears ('+have+'/4)';quests.line=()=>'The big wheel is missing its gears. They fell somewhere on this island.'}
+  else if(n===3){const cols=[[0x4a7dff,'blue'],[0xffc23a,'gold'],[0xff4a4a,'red']],order=[2,0,1];let at=0;const sticks=[];
+    cols.forEach(([c,name],k)=>{const x=(k-1)*4.5,z=R0+.4,arm=new T.Group();arm.position.y=.5;const m=solidM(c,{emissiveIntensity:.4});mesh(cyl(.06,.06,1.1),iron,0,.55,0,arm);mesh(ball(.2),m,0,1.15,0,arm);
+      const o=thing([box(.8,.5,.6),iron,0,.25]);o.add(arm);arm.rotation.z=.5;sticks.push(arm);
+      spot(x,z,o,'pull the '+name+' lever',()=>{if(quests.done)return;noise(.2,900,.25,'bandpass',300);if(order[at]===k){arm.rotation.z=-.5;tone(440+at*180,.9,.14,'sine');if(++at===3)finishQuest();else tell('Clunk. It holds.',2)}
+        else{at=0;for(const a of sticks)a.rotation.z=.5;sweep(200,70,.7,.15);tell('Everything springs back. Try another order.',3)}})});
+    quests.goal=()=>'Pull the levers: red, then blue, then gold';quests.line=()=>'The sign says: red first, then blue, then gold.'}
+  else if(n===4){let key=false,tries=0;const lucky=2+(Math.random()*3|0);for(const [x,z] of around(6,R0+4,.5).slice(0,6)){const o=thing([box(.9,1.2,.22),dim2,0,.6],[cyl(.45,.45,.22),dim2,0,1.2],[box(.1,.55,.05),iron,0,.85,.13],[box(.34,.1,.05),iron,0,.95,.13],[box(1.1,.16,1.4),wood,0,.06,.9]);o.children[1].rotation.x=Math.PI/2;o.rotation.y=Math.atan2(x,z);
+      const s=spot(x,z,o,'search the grave',()=>{s.off=true;noise(.3,400,.3,'lowpass',80);if(!key&&++tries===lucky){key=true;tone(1320,1.2,.14,'sine');tell('A rusty key. It fits the front door.',4)}else tell('Only dirt and roots.',2)})}
+    const d=spot(1.2,RIDE[3]+.5,new T.Group(),'open the door',()=>{if(!key){noise(.15,300,.3);tell('Locked.',2);return}d.off=true;sweep(150,80,.9,.1);tell('The door swings open. Every window lights up.',3);finishQuest()});d.r=2.6;
+    quests.goal=()=>key?'Unlock the front door':'Search the graves for the key';quests.line=()=>key?'The front door. Go on.':'Someone buried the key to that house. Check the graves.'}
+  else if(n===5){const cols=[0xff5a5a,0x5ab0ff,0xffd24a,0x6dff8a],notes=[330,392,494,587],seq=[0,1,2,3].sort(()=>Math.random()-.5);let at=0,show=-1.5;const mats=[];
+    around(4,R0+4).forEach(([x,z],k)=>{const m=solidM(cols[k],{emissiveIntensity:.12});mats.push(m);const o=thing([box(.14,2.4,.14),wood,-.7,1.2],[box(.14,2.4,.14),wood,.7,1.2],[box(1.7,.16,.16),wood,0,2.4],[new T.CylinderGeometry(.2,.55,.8,16,1),m,0,1.75],[ball(.11),iron,0,1.3]);o.rotation.y=Math.atan2(x,z);
+      spot(x,z,o,'ring the bell',()=>{if(quests.done||show<seq.length*.9)return;m.userData.flash=.5;tone(notes[k],1.3,.18,'sine');if(seq[at]===k){if(++at===4)finishQuest()}else{at=0;show=-1.2;sweep(180,60,.8,.15);tell('Wrong bell. Watch again.',3)}})});
+    let shown=-1;quests.tick=dt=>{if(show<seq.length*.9){show+=dt;const k=Math.floor(show/.9);if(k>=0&&k<4&&k!==shown){shown=k;mats[seq[k]].userData.flash=.6;tone(notes[seq[k]],.8,.18,'sine')}if(k<0)shown=-1}
+      for(const m of mats){m.userData.flash=Math.max(0,(m.userData.flash||0)-dt);m.emissiveIntensity=quests.done||m.userData.flash>0?1.3:.12}};
+    quests.goal=()=>show<seq.length*.9?'Watch the bells':'Ring the bells in the same order ('+at+'/4)';quests.line=()=>'The bells under the tower remember a tune. Play it back.'}
+  else if(n===6){let have=0;for(const [x,z] of around(5,R0+1,.2)){const o=thing([cyl(.3,.3,.07),gold]);o.children[0].rotation.x=Math.PI/2;const h=glowSprite(0xffd070,1.6);h.material.opacity=.55;o.add(h);o.position.y=2.6;
+      const s=spot(x,z,o,'grab the coin',()=>{s.off=true;o.visible=false;tone(988+have*110,.6,.12,'sine');have++;count5(have,5,'coins')},2.6)}
+    quests.tick=dt=>{for(const s of quests.spots){s.o.rotation.y+=dt*2.5}};
+    quests.goal=()=>'Jump and grab the pirate gold ('+have+'/5)';quests.line=()=>'Pirate gold, floating. You will have to jump for it.'}
+  else if(n===7){const book=thing([box(.6,.07,.45),solidM(0x6a1218),0,0],[box(.54,.03,.4),solidM(0xd9cfb4),0,.05]);book.position.y=1.11;
+    const h=glowSprite(0xff5040,1.3);h.position.y=.25;h.material.opacity=.45;book.add(h);
+    const b=spot(0,-3,book,'read the lab notes',openNotes);b.r=2.2;
+    quests.goal=()=>quests.seen?'':'Read the lab notes';quests.line=()=>'This is a lab. Someone left a book on the table.'}
+}
+function nearSpot(){if(!quests||leaving)return null;const x=pos.x-isleX();let best=null,bd=9;
+  for(const s of quests.spots){const d=Math.hypot(x-s.x,pos.z-s.z);if(!s.off&&d<(s.r||1.9)&&d<bd){bd=d;best=s}}
+  if(best)best.ready=best.y===undefined||Math.abs(1.7+hop-best.y)<.75;return best}
+function isleUse(){if(paused)return;const s=nearSpot();if(s&&s.ready)s.act()}
+const isleWalk=(x,z)=>{x-=isleX();if(!stage)return Math.abs(x)<12&&z>-7.6&&z<8;const r=Math.hypot(x,z);if(r>18.2)return false;
+  if(stage<7)return r>RIDE[stage-1];
+  if(Math.abs(x)>5.9||z>4.4||z<-4.4)return true;
+  if(Math.abs(x)<1.4&&z>2)return true;                                   // the doorway
+  return Math.abs(x)<3.8&&z<3.3&&z>-2.3}
+function goStage(n){
+  reveal=0;clown.visible=false;$('notes').hidden=true;
+  stage=n;buildStage(n);leaving=0;isleFade=1.4;hop=rising=0;jumped=false;lift=0;
+  pos.set(isleX(),1.7,n?17.6:2.5);yaw=0;pitch=n?.12:0;
+  bot.position.set(isleX()+3.4,0,pos.z-3.6);dog.position.set(isleX()-2.4,0,pos.z-3.4);
+  isleLamp.position.set(isleX(),n===7?4:7,n===7?0:n?14:2);isleLamp.color.set(n===7?0x9dffc8:0xffc48a);isleLamp.intensity=n===7?.5:.5;
+  chuteLights.forEach((l,k)=>{const a=k*2.094+1;l.position.set(isleX()+Math.sin(a)*15,4,Math.cos(a)*15)});skyTo(isleX());
+  say('');sayTimer=0;if(n)tell('World '+n+' of 7',3);saveGame()}
+function startIsles(n){
+  if(!set)set=buildEnding();mode='isle';set.hand.visible=false;set.tongue.visible=false;document.body.classList.remove('cine');
+  for(const w of set.worlds){w.lit.color.copy(w.col);w.halo.material.opacity=.45}
+  scene.add(bot,dog);bot.visible=dog.visible=true;botLight.intensity=.6;paper.visible=false;rain.visible=false;lunar.visible=sunBall.visible=nightStars.visible=false;
+  dogHead.rotation.set(0,0,0);head.rotation.set(0,0,0);botLight.color.set(warm?0xffd27a:0xff5a5a);
+  $('fade').style.background='#000';if(matchMedia('(pointer:coarse)').matches)$('stick').style.display='grid';
+  goStage(n)}
+let isleStride=0;
+function friend(o,side,back,dt){const tx=pos.x+Math.cos(yaw)*side+Math.sin(yaw)*back,tz=pos.z-Math.sin(yaw)*side+Math.cos(yaw)*back,dx=tx-o.position.x,dz=tz-o.position.z,d=Math.hypot(dx,dz);
+  let moved=0;if(d>1){const k=Math.min(d-1,6.5*dt)/d,nx=o.position.x+dx*k,nz=o.position.z+dz*k;if(isleWalk(nx,o.position.z))o.position.x=nx;if(isleWalk(o.position.x,nz))o.position.z=nz;moved=k*d}
+  if(d>14){o.position.x=pos.x;o.position.z=pos.z}
+  o.position.y=0;o.rotation.set(0,moved>.004?Math.atan2(dx,dz):Math.atan2(pos.x-o.position.x,pos.z-o.position.z),0);return moved>.004}
+function isleStep(dt){
+  clock+=dt;isleTime+=dt;
+  scene.background.set(0x2b1d2b);scene.fog.color.copy(scene.background);scene.fog.density=.011;
+  hemi.intensity=.5;hemi.color.set(0x4a7f8c);hemi.groundColor.set(0x2a1a16);moon.intensity=.5;moon.color.set(0xffb06a);
+  chuteLights.forEach(l=>{l.intensity=.7;l.color.set(0xffa050)});lunar.visible=nightStars.visible=true;
+  moon.position.set(isleX()-14,16,-18);moon.target.position.set(isleX(),0,0);moon.target.updateMatrixWorld();R.toneMappingExposure=1.02;bloom.strength=stage===7?.35:.6;
+  dome.visible=true;skyU.day.value=0;skyU.rain.value=0;skyU.time.value+=dt;grade.uniforms.time.value=skyU.time.value%7;
+  yaw+=((keys.arrowleft?1:0)-(keys.arrowright?1:0))*1.8*dt;pitch=Math.max(-1,Math.min(1,pitch+((keys.arrowup?1:0)-(keys.arrowdown?1:0))*1.2*dt));
+  const f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0),v=(sprinting()?7.6:4.2)*dt/(f&&s?1.41:1);
+  if(!leaving){const nx=pos.x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*v,nz=pos.z+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;if(isleWalk(nx,pos.z))pos.x=nx;if(isleWalk(pos.x,nz))pos.z=nz}
+  if(rising||hop>0){hop+=rising*dt;rising-=13*dt;if(hop<=0){hop=0;rising=0;jumped=false;noise(.2,280,.3)}}
+  pos.y=1.7;cam.position.set(pos.x,1.7+hop,pos.z);cam.rotation.set(pitch,yaw,0,'YXZ');dome.position.copy(cam.position);
+  const fov=sprinting()?81:70;if(Math.abs(cam.fov-fov)>.1){cam.fov+=(fov-cam.fov)*Math.min(1,dt*6);cam.updateProjectionMatrix()}
+  const walking=friend(bot,3.4,-3.6,dt);friend(dog,-2.4,-3.4,dt);
+  if(walking)isleStride+=dt*9;const sw=walking?Math.sin(isleStride):0;
+  legs.forEach((l,n)=>{const d=n?-sw:sw;l.hip.rotation.set(d*.55,0,0);l.knee.rotation.set(Math.max(0,-d)*.7,0,0)});
+  arms.forEach((a,n)=>{a.sh.rotation.set((n?sw:-sw)*.5,0,0);a.el.rotation.set(-.2,0,0)});tail.rotation.z=Math.sin(clock*9)*.5;
+  if(quests.tick)quests.tick(dt);
+  if(reveal)revealStep(dt);
+  const p=quests.portal;
+  if(p&&p.visible){p.userData.disc.rotation.z-=dt*2.4;
+    if(!leaving&&Math.hypot(pos.x-isleX()-p.position.x,pos.z-p.position.z)<1.3){leaving=.001;sweep(900,100,1,.14,'sine')}}
+  if(leaving){leaving+=dt;if(leaving>1.1){goStage(stage+1);return}}
+  isleFade=Math.max(0,isleFade-dt);$('fade').style.opacity=leaving?Math.min(1,leaving):Math.min(1,isleFade);
+  const near=nearSpot();$('use').hidden=!near;if(near){$('use').textContent=near.ready?'Press E to '+near.label:'Jump, then press E';if(touch)$('use').textContent=$('use').textContent.replace('Press E to','Tap to')}
+  $('tq').hidden=!(canSprint||unlocked);$('tj').hidden=false;
+  goal(quests.goal());
+  if(sayTimer>0){sayTimer-=dt;if(sayTimer<=0)say('')}
+  nextNote-=dt;if(nextNote<=0){const m=tune[note++%tune.length];if(m)tone(m*.985,1.1,.045,'triangle',true);nextNote=.46}}
+// ---- the clown: made in the lab, very big, and it has been watching since the bench ----
+const clown=new T.Group();clown.visible=false;scene.add(clown);
+{const face=tex(1024,512,(g,w,h)=>{let seed=13;const rnd=(a=0,b=1)=>a+(b-a)*((seed=(seed*16807)%2147483647)/2147483647);
+    g.fillStyle='#cfc9bd';g.fillRect(0,0,w,h);
+    for(let i=0;i<900;i++){g.fillStyle='rgba('+(rnd()<.5?'90,85,70':'130,140,110')+','+rnd(.04,.16)+')';g.beginPath();g.arc(rnd(0,w),rnd(0,h),rnd(2,20),0,7);g.fill()}
+    g.strokeStyle='rgba(30,22,20,.75)';for(let i=0;i<16;i++){let x=rnd(130,390),y=rnd(70,420);g.lineWidth=rnd(1,2.6);g.beginPath();g.moveTo(x,y);for(let k=0;k<7;k++){x+=rnd(-16,16);y+=rnd(2,18);g.lineTo(x,y)}g.stroke()}
+    for(const s of[-1,1]){const x=256+s*52,y=196;const q=g.createRadialGradient(x,y,4,x,y,52);q.addColorStop(0,'#000');q.addColorStop(.55,'#0a0506');q.addColorStop(1,'rgba(40,10,14,0)');g.fillStyle=q;g.fillRect(x-55,y-55,110,110);
+      // long points of paint above and below each eye, and tears running from them
+      g.fillStyle='#14080a';g.beginPath();g.moveTo(x-20,y-24);g.lineTo(x+s*10,y-112);g.lineTo(x+20,y-24);g.fill();g.beginPath();g.moveTo(x-18,y+24);g.lineTo(x+s*4,y+100);g.lineTo(x+18,y+24);g.fill();
+      for(let k=0;k<3;k++){g.strokeStyle='rgba(15,4,6,.8)';g.lineWidth=rnd(2,4);const tx=x+rnd(-20,20);g.beginPath();g.moveTo(tx,y+20);g.lineTo(tx+rnd(-6,6),y+rnd(60,130));g.stroke()}}
+    // a grin far too wide, stretched almost to the ears
+    const top=x=>316+Math.cos((x-256)/150*1.45)*16-Math.pow((x-256)/150,4)*66,bot2=x=>316+Math.cos((x-256)/150*1.5708)*92-Math.pow((x-256)/150,4)*66;
+    const mouth=()=>{g.beginPath();for(let x=106;x<=406;x+=6)g.lineTo(x,top(x));for(let x=406;x>=106;x-=6)g.lineTo(x,bot2(x));g.closePath()};
+    g.strokeStyle='#6e0a10';g.lineWidth=30;g.lineJoin='round';mouth();g.stroke();g.fillStyle='#0b0203';mouth();g.fill();
+    g.save();mouth();g.clip();g.fillStyle='#cdbd8a';for(let x=110;x<404;x+=13){const l=rnd(18,44);g.beginPath();g.moveTo(x,top(x)-6);g.lineTo(x+6,top(x)+l);g.lineTo(x+12,top(x)-6);g.fill();const m=rnd(14,36);g.beginPath();g.moveTo(x+6,bot2(x+6)+6);g.lineTo(x+12,bot2(x+6)-m);g.lineTo(x+18,bot2(x+6)+6);g.fill()}g.restore();
+    g.strokeStyle='#6e0a10';g.lineWidth=7;for(const s of[-1,1]){g.beginPath();g.moveTo(256+s*148,252);g.quadraticCurveTo(256+s*178,224,256+s*168,186);g.stroke()}});
+  const cm=(o)=>new T.MeshStandardMaterial(Object.assign({roughness:.85,metalness:0,envMapIntensity:.15},o));
+  const cloth=tex(256,256,(g,w)=>{for(let i=0;i<8;i++){g.fillStyle=i%2?'#4a1218':'#1c3a36';g.fillRect(i*32,0,32,w)}for(let i=0;i<1400;i++){g.fillStyle='rgba(0,0,0,'+Math.random()*.4+')';g.fillRect(Math.random()*w,Math.random()*w,2+Math.random()*7,1+Math.random()*4)}},3,2);
+  const skin=cm({map:face,emissive:0xffffff,emissiveMap:face,emissiveIntensity:.16}),suit=cm({map:cloth}),ruff=cm({color:0x9d968a,side:T.DoubleSide,flatShading:true}),
+    hair=cm({color:0x8a2a12,flatShading:true}),red=cm({color:0x8a0c12,roughness:.35,emissive:0x500408,emissiveIntensity:.5}),glove=cm({color:0xb9b2a4}),dark=cm({color:0x0c090c});
+  const head=new T.Group();head.position.y=8.6;clown.add(head);clown.userData.head=head;
+  mesh(new T.SphereGeometry(1.7,48,32),skin,0,0,0,head).scale.set(1,1.12,.95);
+  mesh(ball(.3),red,0,-.05,1.66,head);
+  for(const s of[-1,1]){const x=s*.52,e=mesh(ball(.055),new T.MeshBasicMaterial({color:0xfff2c0,fog:false}),x,.42,1.56,head);const h=glowSprite(0xffd060,.55);h.position.set(x,.42,1.62);h.material.opacity=.75;head.add(h);
+    for(let k=0;k<11;k++){const a=-.5+k*.2,c=mesh(new T.ConeGeometry(.2,.9+(k%3)*.45,5),hair,s*(1.55+Math.cos(a)*.3),Math.sin(a)*1.25+.2,-.2+(k%2)*.25,head);c.rotation.z=-s*(1.57-a)}}
+  const hat=mesh(new T.ConeGeometry(.6,2,12),dark,.55,2.45,0,head);hat.rotation.z=-.35;mesh(ball(.24),red,.9,3.4,0,head);
+  for(let k=0;k<22;k++){const a=k/22*6.283,c=mesh(new T.ConeGeometry(.55,1.5,4),ruff,Math.sin(a)*1.35,6.7-(k%2)*.14,Math.cos(a)*1.2,clown);c.rotation.set(Math.cos(a)*1.35,0,-Math.sin(a)*1.35)}
+  mesh(new T.CylinderGeometry(1.15,2.3,4.6,20),suit,0,4.4,0,clown);mesh(ball(1.18),suit,0,6.3,0,clown).scale.y=.6;
+  for(let k=0;k<3;k++)mesh(ball(.28),red,0,5.9-k*1.1,1.35+k*.27,clown);
+  for(const s of[-1,1]){const bar=(a,b,r,m)=>{const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),o=mesh(cyl(r*.8,r,d.length(),10),m,0,0,0,clown);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize())};
+    bar([s*1,6.3,0],[s*3,4.6,.5],.38,suit);bar([s*3,4.6,.5],[s*3.1,2,1.6],.26,suit);mesh(ball(.42),glove,s*3.1,1.8,1.65,clown);
+    for(let k=0;k<4;k++){const x=s*3.1+(k-1.5)*.24;bar([x,1.8,1.7],[x+(k-1.5)*.18,.9,2.15],.09,glove);bar([x+(k-1.5)*.18,.9,2.15],[x+(k-1.5)*.24,.2,2],.06,glove)}
+    bar([s*.9,2.2,0],[s*1.1,-.2,0],.5,suit);mesh(ball(.7),red,s*1.15,0,.5,clown).scale.set(1,.55,1.9)}}
+// a wet, far-off giggle
+function giggle(v=.06){[0,.11,.22,.36,.52].forEach((d,i)=>setTimeout(()=>{if(!paused)sweep(620-i*55,330-i*30,.09,v*(1-i*.14),'sawtooth')},d*1000))}
+// in the first three chapters you catch him at the edge of your eye; look, and he is gone
+const stalk={on:false,wait:14,t:0,drop:0};
+function stalkStep(dt){
+  const free=['explore','repair','lit'].includes(mode)&&!inTent&&!dim&&!chute&&$('photo').hidden;
+  if(!free){if(stalk.on){stalk.on=false;clown.visible=false}return}
+  const half=Math.atan(Math.tan(cam.fov*Math.PI/360)*cam.aspect),off=()=>{const a=Math.atan2(pos.x-clown.position.x,pos.z-clown.position.z)-yaw;return Math.atan2(Math.sin(a),Math.cos(a))};
+  if(!stalk.on){stalk.wait-=dt;if(stalk.wait>0)return;
+    const side=Math.random()<.5?-1:1,a=yaw+side*half*(.66+Math.random()*.22),d=34+Math.random()*10;
+    clown.position.set(pos.x-Math.sin(a)*d,-1,pos.z-Math.cos(a)*d);clown.scale.setScalar(1.65);
+    stalk.on=true;stalk.t=0;stalk.drop=0;clown.visible=true;return}
+  stalk.t+=dt;clown.rotation.y=Math.atan2(pos.x-clown.position.x,pos.z-clown.position.z);
+  clown.userData.head.rotation.z=Math.sin(stalk.t*.7)*.22;
+  const d=Math.hypot(pos.x-clown.position.x,pos.z-clown.position.z);
+  if(!stalk.drop&&(Math.abs(off())<half*.46||stalk.t>7||d<20)){stalk.drop=.001;if(Math.random()<.6)giggle(.045)}
+  if(stalk.drop){stalk.drop+=dt;clown.position.y-=120*dt;clown.position.x+=(clown.position.x-pos.x)/d*30*dt;clown.position.z+=(clown.position.z-pos.z)/d*30*dt;
+    if(stalk.drop>.2){stalk.on=false;clown.visible=false;stalk.wait=18+Math.random()*22}}}
+// ---- what the lab notes say ----
+const NOTES=['LAB LOG, NIGHT 1\n\nThe fair needs a star. Something so big that every child can see him from every ride.\n\nWe are building him here.',
+  'LAB LOG, NIGHT 30\n\nHe is too big. He does not sleep. He only smiles when nobody is looking at him.\n\nTonight we locked the doors.\nHe was not behind them.',
+  'LAB LOG, LAST NIGHT\n\nA child came to the fair today. He watched that child all evening from behind the trees.\n\nHe has not stopped watching.',
+  'Under the last line, in fresh red paint:\n\nIT WAS YOU.\n\nTURN AROUND.'];
+let page=0,reveal=0;
+function showPage(){$('notetext').textContent=NOTES[page];$('notetext').className=page===3?'paint':'';$('turnpage').textContent=(touch?'':'E · ')+(page<3?'Turn the page':'Put it down')}
+function openNotes(){page=0;paused=true;for(const k in keys)keys[k]=false;drag=null;showPage();$('notes').hidden=false;$('use').hidden=true;noise(.4,2500,.12,'highpass')}
+function turnPage(){if($('notes').hidden)return;if(++page<NOTES.length){noise(.3,3000,.12,'highpass');showPage();return}
+  $('notes').hidden=true;paused=false;document.activeElement.blur();reveal=.001;tone(58,3.5,.35,'sawtooth');tone(61,3.5,.3,'sawtooth')}
+$('turnpage').onclick=turnPage;
+addEventListener('keydown',e=>{if($('notes').hidden)return;e.stopImmediatePropagation();e.preventDefault();if(!e.repeat&&(e.key.toLowerCase()==='e'||e.key==='Enter'||e.key===' '))turnPage()},true);
+// you turn, and he is stooping to look in through the door
+function revealStep(dt){
+  const was=reveal;reveal+=dt;
+  const a=Math.atan2(Math.sin(Math.PI-yaw),Math.cos(Math.PI-yaw));if(reveal<5.4){yaw+=a*Math.min(1,dt*3.5);pitch+=(.06-pitch)*Math.min(1,dt*3);for(const k in keys)keys[k]=false}
+  pos.x+=(ISLE-pos.x)*Math.min(1,dt*3);pos.z+=(-.6-pos.z)*Math.min(1,dt*3);
+  bot.position.set(ISLE-4.6,0,-1);dog.position.set(ISLE+3.4,0,-1.4);
+  const rise=smooth(.5,2.2,reveal),leave=smooth(5,5.45,reveal),lean=smooth(2.6,4.6,reveal);
+  clown.visible=reveal<5.5;clown.scale.setScalar(2.1);clown.position.set(ISLE,-33+rise*17.6-leave*45,15.5-lean*3.5);clown.rotation.set(0,Math.PI,0);
+  clown.userData.head.rotation.z=.32*smooth(2.4,3.2,reveal);
+  if(was<1.6&&reveal>=1.6){giggle(.16);noise(2.2,300,.5,'lowpass',60)}
+  if(was<3.4&&reveal>=3.4)giggle(.12);
+  if(was<5&&reveal>=5)sweep(120,900,.45,.18);
+  if(reveal>=6.2){reveal=0;clown.visible=false;quests.seen=true;quests.line=()=>'It was made in this room. It has followed you since the bench. I saw it too.'}}
 // saving: kept in this browser only
 const SAVE='hollow-save';
 function saveGame(){try{
-  if(mode==='end'||mode==='cine'){localStorage.removeItem(SAVE);return}
+  if(mode==='end'){localStorage.removeItem(SAVE);return}
+  if(mode==='cine'||mode==='isle'){localStorage.setItem(SAVE,JSON.stringify({mode:'isle',stage:mode==='cine'?0:stage,warm,canSprint:true,got:[],mirrors:[]}));return}
   if(!['ticket','repair','lit','explore'].includes(mode))return;
   localStorage.setItem(SAVE,JSON.stringify({mode,warm,turns,visited,dim,yaw,pitch,x:pos.x,z:pos.z,bx:bot.position.x,bz:bot.position.z,
     nameIn,threeIn,spin:spin.rotation.y,dayTime,rainNight,ch,inTent,hasTnt,hasLighter,blown,zipped,ruin,dogSaved,chute,canSprint,across,cells:cells.map(c=>c.got),shards:shards.map(c=>c.got),got:memories.map(m=>m.got),mirrors:mirrors.map(m=>m.at)}))}catch(e){}}
 function loadSave(){try{const d=JSON.parse(localStorage.getItem(SAVE));return d&&d.mode&&Array.isArray(d.got)&&Array.isArray(d.mirrors)?d:null}catch(e){return null}}
 function restore(d){
+  if(d.mode==='isle'){warm=d.warm;canSprint=true;unlockSprint();startIsles(d.stage||0);return}
   mode=d.mode;t=0;warm=d.warm;turns=d.turns;visited=d.visited;dim=d.dim;yaw=d.yaw;pitch=d.pitch;pos.set(d.x,1.7,d.z);cool=2;
   for(const h of horses){h.m.emissiveIntensity=.06;h.l.intensity=.8}
   for(const b of bulbs)b.emissiveIntensity=1;for(const l of lamps){l.m.emissiveIntensity=1;l.l.intensity=1.6}
@@ -1575,6 +1820,7 @@ function quest(){
   if(!visited||!c.got)return{x:0,z:-53,name:'the Mirror House door',act:'Step through.'};
   return null}
 function directions(){
+  if(mode==='isle'){const l=quests&&quests.line&&quests.line();return l?'Tony: "'+(quests.done&&stage?'You did it. Through the portal.':l)+'"':''}
   if(chute){if(mode!=='explore')return'';
     return'Tony: "'+(across?'We made it. Head for the light.':pos.z<EDGE+22?'The floor is gone! '+(touch?'Tap ⤒':'Press Space')+' to jump across.':canSprint?'Run! '+(touch?'Hold »!':'Hold Q!'):'Do you hear that?')+'"'}
   const q=quest();if(!q)return'';
@@ -1705,7 +1951,7 @@ function sfxStep(dt){
     if(rain.visible){thunderIn-=dt;if(thunderIn<=0){thunderIn=18+Math.random()*25;noise(3,350,.35,'lowpass',50)}}}
 }
 let last=performance.now();
-R.setAnimationLoop(now=>{const dt=Math.min(.05,(now-last)/1000);last=now;if(!paused){if(mode==='cine')cineStep(dt);else step(dt)}$('leave').hidden=mode==='title';$('volbtn').hidden=mode==='title';$('jump').hidden=!canPlay();composer.render()});
+R.setAnimationLoop(now=>{const dt=Math.min(.05,(now-last)/1000);last=now;if(!paused){if(mode==='cine')cineStep(dt);else if(mode==='isle')isleStep(dt);else step(dt)}$('leave').hidden=mode==='title';$('volbtn').hidden=mode==='title';$('jump').hidden=!canPlay();composer.render()});
 </script>
 </body>
 </html>
