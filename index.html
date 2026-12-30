@@ -1830,10 +1830,11 @@ function quest(){
     return{x:inTent?MOON:17.5,z:inTent?-15:-3,name:inTent?'the exit':'the Big Top',act:inTent?'Press E to leave.':'Press E to go in.'}}
   const [a,b,c]=memories,at=(m,name)=>({x:m.o.position.x,z:m.o.position.z,name,act:grabIt});
   if(dim)return c.got?{x:DIM,z:11,name:'the blue doorway home',act:'Step through.'}:at(c,'the memory under the carousel');
+  // once you're through the gate, the mirrors come before the photos: they open the door
+  const m=mirrors.find(m=>m.at!==m.goalStep);
+  if(m&&(a.got||pos.z<-24))return{x:m.g.position.x,z:m.g.position.z,why:'Solve the mirror puzzle to open the door. ',name:'a mirror with a red light',act:'Press E until it turns green.'};
   if(!a.got)return at(a,'a memory by the ticket booth');
   if(!b.got)return at(b,'a memory past the gate');
-  const m=mirrors.find(m=>m.at!==m.goalStep);
-  if(m)return{x:m.g.position.x,z:m.g.position.z,name:'a mirror with a red light',act:'Press E until it turns green.'};
   if(!visited||!c.got)return{x:0,z:-53,name:'the Mirror House door',act:'Step through.'};
   return null}
 function directions(){
@@ -1850,10 +1851,10 @@ function directions(){
       const here=Math.atan2(pos.x,pos.z),turn=Math.atan2(Math.sin(Math.atan2(x,z)-here),Math.cos(Math.atan2(x,z)-here)),next=here+(turn<0?-.8:.8);
       x=Math.sin(next)*10;z=Math.cos(next)*10;via=' Go around the carousel'+(via?', then through the gate.':' first.')}
   }
-  if(Math.hypot(q.x-pos.x,q.z-pos.z)<2.2)return(ch&&nameIn<=0?'Tony':'Robot')+': "Right here. '+q.act+'"';
+  if(Math.hypot(q.x-pos.x,q.z-pos.z)<2.2)return(ch&&nameIn<=0?'Tony':'Robot')+': "'+(q.why||'')+'Right here. '+q.act+'"';
   const dx=x-pos.x,dz=z-pos.z,ang=Math.atan2(dx*Math.cos(yaw)-dz*Math.sin(yaw),-dx*Math.sin(yaw)-dz*Math.cos(yaw))*180/Math.PI,side=ang>0?'right':'left',w=Math.abs(ang);
   const where=w<25?'straight ahead':w<70?'ahead, to your '+side:w<135?'to your '+side:'behind you';
-  return(ch&&nameIn<=0?'Tony':'Robot')+': "'+(warm?'This way. ':'Listen once. ')+q.name[0].toUpperCase()+q.name.slice(1)+' is '+where+'.'+via+'"'}
+  return(ch&&nameIn<=0?'Tony':'Robot')+': "'+(warm?'This way. ':'Listen once. ')+(q.why||'')+q.name[0].toUpperCase()+q.name.slice(1)+' is '+where+'.'+via+'"'}
 setInterval(()=>{if(youT>0&&!paused){youT--;$('guide').textContent=(ch&&nameIn<=0?'Tony':'Robot')+': "See the dark shape with the question mark? That is you."';return}
   $('guide').textContent=paused||mode==='cine'||mode==='end'?'':directions()},250);
 // questions and bug reports, saved to the game's database
