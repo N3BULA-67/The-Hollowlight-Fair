@@ -902,7 +902,9 @@ function explode(){blown=true;fuse=0;spark.visible=false;tnt.visible=false;wall.
   for(const r of rubble){r.o.visible=true;r.o.position.set(ROOM+(Math.random()-.5)*5,Math.random()*5.5+.3,-13.2);
     r.v.set((Math.random()-.5)*6,Math.random()*5,(Math.random()-.75)*9)}
   for(const [f,d] of[[55,1.6],[38,2.2],[90,.9],[130,.5]])tone(f,d,.35,'sawtooth');
-  tell('BOOM. The wall is gone. Walk through.',7);objective()}
+  tell('BOOM. The wall is gone. Walk through.',7);objective();
+  if(Math.hypot(pos.x-ROOM,pos.z+13.2)<BLAST)die('You died to an explosion.')}
+const BLAST=7;
 function skyTo(x){nightStars.position.x=x;lunar.position.x=45+x;sunBall.position.x=-45+x}
 function enterRuin(){goMoon(false);ruin=true;skyTo(RUIN);pos.set(RUIN,1.7,7);yaw=0;pitch=-.08;bot.position.set(RUIN+(warm?1.8:-3),0,8);objective();
   threeIn=2.8;chapterCard('CHAPTER THREE')}
@@ -1093,7 +1095,7 @@ function use(){
   if(nearLadder()){startClimb();return}
   if(mode==='perch'){if(zipCable.visible)startZip();else rig(true);return}
   if(nearDog()){startChallenge();return}
-  if(wallReady()){fuse=4;tnt.position.set(ROOM,.1,-12.6);tnt.visible=true;spark.visible=true;objective();tell('The fuse is lit. Stand back!',4);return}
+  if(wallReady()){fuse=4;tnt.position.set(ROOM,.1,-12.6);tnt.visible=true;spark.visible=true;objective();tell('The fuse is lit. Get far back, or the blast will kill you!',4);return}
   const m=nearMirror();
   if(m){if(solved())return;m.at=(m.at+1)%8;m.turn++;tone(440+m.at*40,.4,.1,'sine');
     if(m.at===m.goalStep)tell('The mirror clicks into place.',3);
@@ -1540,13 +1542,29 @@ let stage=0,quests=null,isleGroup=null,isleFade=0,isleTime=0,leaving=0;
 const isleLamp=new T.PointLight(0xffc48a,0,30);scene.add(isleLamp);
 const isleX=()=>stage?ISLE:END;
 const solidM=(col,o={})=>new T.MeshStandardMaterial({color:col,roughness:.6,metalness:.2,envMapIntensity:.25,emissive:col,emissiveIntensity:.12,...o});
-function makePortal(parent,x,z){const p=new T.Group();p.position.set(x,0,z);parent.add(p);
-  const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d');q.translate(128,128);
-  for(let n=0;n<260;n++){const a=n*.21,r=n*.47;q.fillStyle='hsla('+(180+n%90)+',95%,'+(45+n%35)+'%,.55)';q.beginPath();q.arc(Math.cos(a)*r,Math.sin(a)*r,5+n*.05,0,7);q.fill()}
-  const disc=mesh(new T.CircleGeometry(1.35,40),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,side:T.DoubleSide,fog:false}),0,1.6,0,p);
-  mesh(new T.TorusGeometry(1.45,.17,12,48),solidM(0x57e6d8,{emissiveIntensity:.8}),0,1.6,0,p);
-  const h=glowSprite(0x57e6d8,6);h.position.set(0,1.6,-.2);h.material.opacity=.5;p.add(h);p.userData.disc=disc;p.visible=false;return p}
-function openPortal(){if(quests.portal.visible)return;quests.portal.visible=true;sweep(120,900,1.4,.12,'sine');noise(1.6,400,.3,'bandpass',2600);tell('A portal opens.',3)}
+// an old cable gondola: rust, peeling paint, one bent rail. dir is which way along z the cable leaves the island
+function makeGondola(parent,x,z,dir){
+  const red=solidM(0x7a2a26,{emissiveIntensity:.05,roughness:.75}),cream=solidM(0xa8997a,{emissiveIntensity:.05,roughness:.8}),rusty=solidM(0x5a3a28,{metalness:.55,emissiveIntensity:.03}),planks=surface('hardwood2',2,2,{color:0x6a4a34,envMapIntensity:.2});
+  for(const m of[red,cream,rusty])weather(m,'solid');
+  const st=new T.Group();st.position.set(x,0,z);parent.add(st);
+  for(const sx of[-1,1]){mesh(box(.28,4.9,.28),planks,sx*2.3,2.4,0,st).rotation.z=sx*.03;mesh(box(.14,2.2,.14),planks,sx*2.75,1,0,st).rotation.z=sx*.45}
+  mesh(box(5,.26,.3),planks,0,4.85,0,st);mesh(cyl(.04,.04,.6,6),rusty,0,4.55,0,st);
+  const run=(a,b)=>{const A=new T.Vector3(...a),d=new T.Vector3(...b).sub(A),o=mesh(cyl(.04,.04,d.length(),6),rusty,0,0,0,st);o.position.copy(A).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize())};
+  run([0,4.28,-dir*2.5],[0,4.28,0]);run([0,4.28,0],[0,4.28+.3*45,dir*45]);
+  const car=new T.Group();car.position.set(x,0,z);parent.add(car);
+  mesh(box(2.8,.16,3.2),planks,0,.08,0,car);
+  for(const sx of[-1,1]){mesh(box(.1,.8,3.2),red,sx*1.35,.56,0,car);mesh(box(.14,.1,3.24),cream,sx*1.35,1.01,0,car);
+    for(let k=0;k<4;k++)mesh(box(.12,.62,.06),cream,sx*1.35,.54,-1.2+k*.8,car); // trim
+    for(const sz of[-1,1])mesh(box(.13,2.5,.13),rusty,sx*1.35,1.38,sz*1.53,car);
+    mesh(box(.08,.08,3.1),rusty,sx*1.35,2.15,0,car).rotation.x=sx>0?.11:0}
+  mesh(box(3.1,.16,3.5),red,0,2.7,0,car);mesh(new T.ConeGeometry(2.1,.55,4),cream,0,3.05,0,car).rotation.y=.785;
+  for(const sz of[-1,1])mesh(box(.1,1.25,.1),rusty,0,3.6,sz*.3,car).rotation.x=-sz*.22;
+  mesh(new T.TorusGeometry(.2,.06,6,14),rusty,0,4.3,0,car).rotation.y=1.571;
+  mesh(ball(.13),new T.MeshStandardMaterial({color:0xffd49a,emissive:0xffa040,emissiveIntensity:1.1}),.9,2.4,-1.2,car);
+  const h=glowSprite(0xffa850,1.6);h.position.set(.9,2.4,-1.2);h.material.opacity=.55;car.add(h);
+  car.userData={st,dock:z,dir,d:0};st.visible=car.visible=false;return car}
+function moveCar(c,d){const u=c.userData;u.d=d;c.position.set(c.position.x,d*.3,u.dock+u.dir*d);c.rotation.z=Math.sin(clock*1.9)*.025*Math.min(1,d)}
+function openPortal(){const c=quests.portal;if(c.visible)return;c.visible=c.userData.st.visible=true;moveCar(c,18);sweep(70,150,1.8,.14,'sawtooth');noise(2.2,300,.25,'bandpass',1400);tell('An old gondola creaks in along the cable.',4)}
 // something you can use with E; y is where it floats, if it floats
 function spot(x,z,o,label,act,y){const s={x,z,o,label,act,y,off:false};o.position.set(x,o.position.y,z);quests.g.add(o);quests.spots.push(s);return s}
 const thing=(...parts)=>{const g=new T.Group();for(const [geo,m,x,y,z,rz] of parts){const k=mesh(geo,m,x||0,y||0,z||0,g);if(rz)k.rotation.z=rz}return g};
@@ -1556,17 +1574,17 @@ const count5=(have,of,what)=>{if(have<of)tell(have+' of '+of+' '+what+'.',2);els
 function buildStage(n){
   if(isleGroup){scene.remove(isleGroup);isleGroup=null}
   const g=new T.Group();isleGroup=g;scene.add(g);g.position.x=n?ISLE:END;
-  quests={g,spots:[],done:false,have:0,portal:null,tick:null,world:null,goal:()=>'',line:''};
+  quests={g,spots:[],done:false,have:0,portal:null,arrival:null,tick:null,world:null,goal:()=>'',line:''};
   const stoneM=solidM(0x6a5f58,{flatShading:true,emissiveIntensity:.03}),iron=solidM(0x4a4650,{metalness:.7}),gold=solidM(0xe8b84a,{metalness:.8,emissiveIntensity:.35}),
     wood=solidM(0x7a4a2c,{metalness:0}),dim2=solidM(0x55505c,{emissiveIntensity:.05});
   if(!n){ // the hilltop: a heap of rock over something that hums
-    quests.portal=makePortal(g,0,-5.6);const rocks=[];
+    quests.portal=makeGondola(g,0,-5.6,-1);const rocks=[];
     for(let k=0;k<12;k++){const a=k*2.4,r=.25+k*.13,m=mesh(new T.IcosahedronGeometry(.75-k*.02,1),stoneM,Math.cos(a)*r,Math.max(.25,1.7-k*.14),-5.6+Math.sin(a)*r*.7,g);m.rotation.set(k,k*2,k*3);rocks.push(m)}
     const s=spot(0,-4.2,new T.Group(),'dig',()=>{const m=rocks.shift();if(!m)return;const side=rocks.length%2?1:-1;m.userData.v=[side*(2.5+Math.random()*2),3.5,1+Math.random()*2];quests.loose.push(m);
       noise(.4,500,.35,'lowpass',90);if(rocks.length){tell(rocks.length>8?'The rocks are loose. Something glows under them.':'',2)}else{s.off=true;finishQuest()}});s.r=2.6;
     quests.loose=[];quests.tick=dt=>{for(const m of quests.loose){const v=m.userData.v;if(!v)continue;m.position.x+=v[0]*dt;m.position.y+=v[1]*dt;m.position.z+=v[2]*dt;v[1]-=13*dt;m.rotation.x+=dt*4;
         if(m.position.y<.2){m.position.y=.2;m.userData.v=null}}};
-    quests.goal=()=>quests.done?'Walk into the portal':'Dig up the rocks ('+(12-rocks.length)+'/12)';quests.line=()=>quests.done?'Stay close. I do not know where it goes.':'Do you hear that hum? It is under those rocks.';return}
+    quests.goal=()=>quests.done?'Ride the gondola':'Dig up the rocks ('+(12-rocks.length)+'/12)';quests.line=()=>quests.done?'An old gondola. Get in. I do not know where it goes.':'Do you hear that creaking? Something is under those rocks.';return}
   // an island: rock underneath, turf on top, its ride in the middle
   const under=new T.CylinderGeometry(20,1,22,26,8),q=under.attributes.position;
   for(let k=0;k<q.count;k++){const x=q.getX(k),y=q.getY(k),z=q.getZ(k),j=1+.14*Math.sin(x*.8+y*.5+n)+.1*Math.sin(z*1.1-y*.9)+.06*Math.sin((x+z)*2+y*1.7);if(y<10.5)q.setXYZ(k,x*j,y,z*j)}
@@ -1580,13 +1598,13 @@ function buildStage(n){
   posts.forEach(([x,z],k)=>{mesh(cyl(.07,.13,4.2),post,x,2.1,z,g);mesh(box(.42,.5,.42),bulbM,x,4.4,z,g);mesh(new T.ConeGeometry(.42,.34,4),post,x,4.85,z,g).rotation.y=.785;
     const h=glowSprite(0xffa850,3.4);h.position.set(x,4.4,z);h.material.opacity=.6;g.add(h);
     // a string of bulbs sagging to the next lamp (not across the way to the portal)
-    const [x2,z2]=posts[(k+1)%8];for(let j=1;j<14;j++){const u=j/14;mesh(ball(.07),bulbM,x+(x2-x)*u,4.1-Math.sin(u*Math.PI)*.9,z+(z2-z)*u,g)}});
-  for(let k=0;k<9;k++){const a=k/9*6.283+.35;branch(g,2.4,.22,3).position.set(Math.sin(a)*19.3,0,Math.cos(a)*19.3)}
+    const [x2,z2]=posts[(k+1)%8];if(k===3||k===7)return;for(let j=1;j<14;j++){const u=j/14;mesh(ball(.07),bulbM,x+(x2-x)*u,4.1-Math.sin(u*Math.PI)*.9,z+(z2-z)*u,g)}});
+  for(let k=0;k<9;k++){if(k===4)continue;const a=k/9*6.283+.35;branch(g,2.4,.22,3).position.set(Math.sin(a)*19.3,0,Math.cos(a)*19.3)}
   dress(g,1100,18.4,(x,z)=>n===7?Math.abs(x)>6.2||Math.abs(z)>4.6:Math.hypot(x,z)>RIDE[n-1]+.3);
   for(let k=0;k<30;k++){const a=k/30*6.283+.1,m=mesh(new T.IcosahedronGeometry(.5+(k*7%5)*.14,1),stoneM,Math.sin(a)*19.1,.2,Math.cos(a)*19.1,g);m.rotation.set(k,k*3,k*5)}
   const w=set.make([0xffb14a,0x56e6ff,0xff4f5e,0xb57bff,0x6dff9a,0x5c8cff,0xff86d2][n-1],n-1,true);g.add(w.group);w.group.scale.setScalar(1.6);w.group.position.set(0,-1,0);w.group.rotation.set(0,0,0);quests.world=w;
   w.halo.material.opacity=.3;w.lit.color.set(0x6a5a60);if(n===7)w.lit.color.copy(w.col);
-  if(n<7)quests.portal=makePortal(g,0,-16);
+  if(n<7)quests.portal=makeGondola(g,0,-16,-1);
   const R0=RIDE[n-1]+2.2;
   if(n===1){const BURN=12,lamps7=[];for(const [x,z] of around(7,R0+1.4)){const flame=solidM(0x3a3228,{emissiveIntensity:.05}),o=thing([cyl(.07,.09,1.5),iron,0,.75],[box(.42,.5,.42),flame,0,1.7],[new T.ConeGeometry(.4,.3,4),iron,0,2.1]);
       const l={flame,left:0};lamps7.push(l);l.s=spot(x,z,o,'light the lantern',()=>{l.s.off=true;l.left=BURN;flame.color.set(0xffc060);flame.emissive.set(0xffa830);const have=lamps7.filter(a=>a.left>0).length;tone(523+have*110,1,.12,'sine');
@@ -1616,7 +1634,7 @@ function buildStage(n){
         else if(i<5){parts=0;for(const a of graves)a.off=false;sweep(300,45,1.4,.2,'sawtooth');giggle(.08);shake=.6;tell('A cursed grave! The pieces sink back into the ground.',4)}
         else tell('Only dirt and roots.',2)});graves.push(s)}
     const d=spot(1.2,RIDE[3]+.5,new T.Group(),'open the door',()=>{if(parts<3){noise(.15,300,.3);tell('Locked.',2);return}d.off=true;sweep(150,80,.9,.1);tell('The door swings open. Every window lights up.',3);finishQuest()});d.r=2.6;
-    quests.goal=()=>quests.done?'Walk into the portal':parts<3?'Find the 3 key pieces ('+parts+'/3). Beware the cursed graves':'Unlock the front door';quests.line=()=>parts<3?'The key is in three pieces. Two graves are cursed, so remember which.':'The front door. Go on.'}
+    quests.goal=()=>quests.done?'Ride the gondola':parts<3?'Find the 3 key pieces ('+parts+'/3). Beware the cursed graves':'Unlock the front door';quests.line=()=>parts<3?'The key is in three pieces. Two graves are cursed, so remember which.':'The front door. Go on.'}
   else if(n===5){const cols=[0xff5a5a,0x5ab0ff,0xffd24a,0x6dff8a],notes=[330,392,494,587],ROUNDS=[4,5,7],STEP=.62,tune5=()=>Array.from({length:ROUNDS[round]},()=>Math.random()*4|0);let round=0,seq,at=0,show=-1.5,shown=-1;seq=tune5();const mats=[],playing=()=>show<seq.length*STEP;
     around(4,R0+2.4).forEach(([x,z],k)=>{const m=solidM(cols[k],{emissiveIntensity:.12});mats.push(m);const o=thing([box(.14,2.4,.14),wood,-.7,1.2],[box(.14,2.4,.14),wood,.7,1.2],[box(1.7,.16,.16),wood,0,2.4],[new T.CylinderGeometry(.2,.55,.8,16,1),m,0,1.75],[ball(.11),iron,0,1.3]);o.rotation.y=Math.atan2(x,z);
       spot(x,z,o,'ring the bell',()=>{if(quests.done||playing())return;m.userData.flash=.5;tone(notes[k],1.3,.18,'sine');
@@ -1624,7 +1642,7 @@ function buildStage(n){
         if(++at<seq.length)return;if(round===2){finishQuest();return}round++;at=0;seq=tune5();show=-1.8;shown=-1;tell('Good. Now a longer tune.',2)})});
     quests.tick=dt=>{if(playing()){show+=dt;const k=Math.floor(show/STEP);if(k>=0&&k<seq.length&&k!==shown){shown=k;mats[seq[k]].userData.flash=.38;tone(notes[seq[k]],.6,.18,'sine')}}
       for(const m of mats){m.userData.flash=Math.max(0,(m.userData.flash||0)-dt);m.emissiveIntensity=quests.done||m.userData.flash>0?1.3:.12}};
-    quests.goal=()=>quests.done?'Walk into the portal':(playing()?'Watch the bells':'Ring them in the same order ('+at+'/'+seq.length+')')+' · Round '+(round+1)+'/3';quests.line=()=>'Three tunes, each longer than the last. Watch closely.'}
+    quests.goal=()=>quests.done?'Ride the gondola':(playing()?'Watch the bells':'Ring them in the same order ('+at+'/'+seq.length+')')+' · Round '+(round+1)+'/3';quests.line=()=>'Three tunes, each longer than the last. Watch closely.'}
   else if(n===6){let have=0;const coins=[];for(let k=0;k<7;k++){const o=thing([cyl(.3,.3,.07),gold]);o.children[0].rotation.x=Math.PI/2;const h=glowSprite(0xffd070,1.6);h.material.opacity=.55;o.add(h);o.position.y=2.7;
       const r=R0+1+(k%3)*.8,a=k/7*6.283,c={r,a,v:(k%2?1:-1)*(2.6+(k%3)*.6)};coins.push(c);
       c.s=spot(Math.sin(a)*r,Math.cos(a)*r,o,'grab the coin',()=>{c.s.off=true;o.visible=false;tone(988+have*90,.6,.12,'sine');have++;count5(have,7,'coins')},2.7);c.s.r=1.6}
@@ -1639,19 +1657,34 @@ function nearSpot(){if(!quests||leaving)return null;const x=pos.x-isleX();let be
   for(const s of quests.spots){const d=Math.hypot(x-s.x,pos.z-s.z);if(!s.off&&d<(s.r||1.9)&&d<bd){bd=d;best=s}}
   if(best)best.ready=best.y===undefined||Math.abs(1.7+hop-best.y)<.75;return best}
 function isleUse(){if(paused)return;const s=nearSpot();if(s&&s.ready)s.act()}
-const isleWalk=(x,z)=>{x-=isleX();if(!stage)return Math.abs(x)<12&&z>-7.6&&z<8;const r=Math.hypot(x,z);if(r>18.2)return false;
+const carWall=(x,z)=>quests&&[quests.portal,quests.arrival].some(c=>c&&c.visible&&c.userData.d<.1&&Math.abs(Math.abs(x)-1.35)<.35&&Math.abs(z-c.userData.dock)<1.75);
+const isleWalk=(x,z)=>{x-=isleX();if(carWall(x,z)&&!carWall(pos.x-isleX(),pos.z))return false;if(!stage)return Math.abs(x)<12&&z>-7.6&&z<8;const r=Math.hypot(x,z);if(r>18.2)return false;
   if(stage<7)return r>RIDE[stage-1];
   if(Math.abs(x)>5.9||z>4.4||z<-4.4)return true;
   if(Math.abs(x)<1.4&&z>2)return true;                                   // the doorway
   return Math.abs(x)<3.8&&z<3.3&&z>-2.3}
-function goStage(n){
+function goStage(n,byCar){
   reveal=0;clown.visible=false;$('notes').hidden=true;
-  stage=n;buildStage(n);leaving=0;isleFade=1.4;hop=rising=0;jumped=false;lift=0;
+  stage=n;buildStage(n);leaving=0;inbound=false;isleFade=1.4;hop=rising=0;jumped=false;lift=0;
   pos.set(isleX(),1.7,n?17.6:2.5);yaw=0;pitch=n?.12:0;
   bot.position.set(isleX()+3.4,0,pos.z-3.6);dog.position.set(isleX()-2.4,0,pos.z-3.4);
   isleLamp.position.set(isleX(),n===7?4:7,n===7?0:n?14:2);isleLamp.color.set(n===7?0x9dffc8:0xffc48a);isleLamp.intensity=n===7?.5:.5;
   chuteLights.forEach((l,k)=>{const a=k*2.094+1;l.position.set(isleX()+Math.sin(a)*15,4,Math.cos(a)*15)});skyTo(isleX());
-  say('');sayTimer=0;if(n)tell('World '+n+' of 7',3);saveGame()}
+  say('');sayTimer=0;if(n)tell('World '+n+' of 7',3);
+  if(byCar&&n){const c=quests.arrival=makeGondola(quests.g,0,17.2,1);c.visible=c.userData.st.visible=true;moveCar(c,22);inbound=true;leaving=.001;pitch=.04;rideStep(0)}
+  saveGame()}
+// sitting in the gondola: out from one island, or in to the next
+const RIDE_T=5;let inbound=false,carCreak=0;
+function rideStep(dt){
+  const c=inbound?quests.arrival:quests.portal;leaving+=dt;const t=Math.min(RIDE_T,leaving),k=t/RIDE_T;
+  moveCar(c,inbound?22*(1-k)*(1-k):20*k*k*.8+4*k);
+  const x=isleX()+c.position.x,y=c.position.y,z=c.position.z,sway=Math.sin(clock*1.9)*.03*Math.min(1,c.userData.d);
+  pos.set(x,1.7,z+.45);cam.position.set(x+sway,1.7+y+sway*.5,z+.45);dome.position.copy(cam.position);
+  bot.position.set(x+.75,y+.16,z+1.25);bot.rotation.set(0,0,0);dog.position.set(x-.75,y+.16,z+1.15);dog.rotation.set(0,0,0);
+  carCreak-=dt;if(carCreak<=0){carCreak=.5+Math.random()*.6;sweep(160+Math.random()*120,90,.3,.06,'sawtooth');noise(.25,240,.14,'lowpass',80)}
+  if(k<1)return false;
+  if(!inbound){goStage(stage+1,true);return true}
+  leaving=0;inbound=false;moveCar(c,0);pos.y=1.7;bot.position.y=dog.position.y=0;noise(.4,200,.4,'lowpass',60);return false}
 function startIsles(n){
   if(!set)set=buildEnding();mode='isle';set.hand.visible=false;set.tongue.visible=false;document.body.classList.remove('cine');
   for(const w of set.worlds){w.lit.color.copy(w.col);w.halo.material.opacity=.45}
@@ -1677,17 +1710,17 @@ function isleStep(dt){
   if(rising||hop>0){hop+=rising*dt;rising-=13*dt;if(hop<=0){hop=0;rising=0;jumped=false;noise(.2,280,.3)}}
   pos.y=1.7;cam.position.set(pos.x,1.7+hop,pos.z);cam.rotation.set(pitch,yaw,0,'YXZ');dome.position.copy(cam.position);
   const fov=sprinting()?81:70;if(Math.abs(cam.fov-fov)>.1){cam.fov+=(fov-cam.fov)*Math.min(1,dt*6);cam.updateProjectionMatrix()}
-  const walking=friend(bot,3.4,-3.6,dt);friend(dog,-2.4,-3.4,dt);
+  let walking=false;if(leaving){hop=rising=0;if(rideStep(dt))return}else{walking=friend(bot,3.4,-3.6,dt);friend(dog,-2.4,-3.4,dt)}
   if(walking)isleStride+=dt*9;const sw=walking?Math.sin(isleStride):0;
   legs.forEach((l,n)=>{const d=n?-sw:sw;l.hip.rotation.set(d*.55,0,0);l.knee.rotation.set(Math.max(0,-d)*.7,0,0)});
   arms.forEach((a,n)=>{a.sh.rotation.set((n?sw:-sw)*.5,0,0);a.el.rotation.set(-.2,0,0)});tail.rotation.z=Math.sin(clock*9)*.5;
   if(quests.tick)quests.tick(dt);
   if(reveal)revealStep(dt);
   const p=quests.portal;
-  if(p&&p.visible){p.userData.disc.rotation.z-=dt*2.4;
-    if(!leaving&&Math.hypot(pos.x-isleX()-p.position.x,pos.z-p.position.z)<1.3){leaving=.001;sweep(900,100,1,.14,'sine')}}
-  if(leaving){leaving+=dt;if(leaving>1.1){goStage(stage+1);return}}
-  isleFade=Math.max(0,isleFade-dt);$('fade').style.opacity=leaving?Math.min(1,leaving):Math.min(1,isleFade);
+  if(p&&p.visible&&!leaving){const u=p.userData;
+    if(u.d>0){moveCar(p,Math.max(0,u.d-dt*(1.5+u.d*.45)));if(!u.d)noise(.4,200,.4,'lowpass',60)}
+    else if(Math.abs(pos.x-isleX())<1.15&&Math.abs(pos.z-u.dock)<1.4){leaving=.001;inbound=false;yaw=0;pitch=.04;hop=rising=0;tell('Hold on!',2);sweep(60,130,1.2,.18,'sawtooth')}}
+  isleFade=Math.max(0,isleFade-dt);$('fade').style.opacity=leaving&&!inbound?Math.max(Math.min(1,isleFade),Math.min(1,Math.max(0,leaving-(RIDE_T-1.1)))):Math.min(1,isleFade);
   const near=nearSpot();$('use').hidden=!near;if(near){$('use').textContent=near.ready?'Press E to '+near.label:'Jump, then press E';if(touch)$('use').textContent=$('use').textContent.replace('Press E to','Tap to')}
   $('tq').hidden=!(canSprint||unlocked);$('tj').hidden=false;
   goal(quests.goal());
@@ -1856,7 +1889,7 @@ function quest(){
   if(!visited||!c.got)return{x:0,z:-53,name:'the Mirror House door',act:'Step through.'};
   return null}
 function directions(){
-  if(mode==='isle'){const l=quests&&quests.line&&quests.line();return l?'Tony: "'+(quests.done&&stage?'You did it. Through the portal.':l)+'"':''}
+  if(mode==='isle'){const l=quests&&quests.line&&quests.line();return l?'Tony: "'+(quests.done&&stage?'You did it. Get in the gondola.':l)+'"':''}
   if(chute){if(mode!=='explore')return'';
     return'Tony: "'+(across?'We made it. Head for the light.':pos.z<EDGE+22?'The floor is gone! '+(touch?'Tap ⤒':'Press Space')+' to jump across.':canSprint?'Run! '+(touch?'Hold »!':'Hold Q!'):'Do you hear that?')+'"'}
   const q=quest();if(!q)return'';
