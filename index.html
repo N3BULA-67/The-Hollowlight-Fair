@@ -1460,9 +1460,9 @@ function buildEnding(){
       // glowing tanks, pipes, benches full of glassware and a console
       for(const [x,m] of[[-2.6,glowG],[2.6,glowP]]){add(cyl(.45,.45,1.7,20),m,x,F+1.15,-1.75).scale.setScalar(.92);add(cyl(.52,.52,2,20),glass,x,F+1.2,-1.75);for(const y of[.15,2.25])add(cyl(.6,.6,.25,20),steel,x,F+y,-1.75);bar(brass,[x,F+2.3,-1.75],[x,F+3.3,-1.75],.09)}
       bar(brass,[-2.6,F+2.95,-2.2],[2.6,F+2.95,-2.2],.09);
-      for(const [x,z,wd,dp] of[[0,-1.95,3.4,.8],[-2.75,.5,.8,2.2]]){add(box(wd,.12,dp),wood,x,F+1,z);for(const sx of[-1,1])for(const sz of[-1,1])add(box(.1,1,.1),iron,x+sx*(wd/2-.1),F+.5,z+sz*(dp/2-.1))
+      for(const [x,z,wd,dp] of[[0,-1.95,3.4,.8],[-2.75,.5,.8,2.2]]){add(box(wd,.12,dp),wood,x,F+.5,z);for(const sx of[-1,1])for(const sz of[-1,1])add(box(.1,.5,.1),iron,x+sx*(wd/2-.1),F+.25,z+sz*(dp/2-.1))
         for(let n=0;n<6;n++){const u=(n+.5)/6-.5,fx=x+(wd>dp?u*(wd-.3):0),fz=z+(wd>dp?0:u*(dp-.3)),m=n%2?glowP:glowG;
-          if(n%3===0){add(new T.ConeGeometry(.17,.34,14),glass,fx,F+1.23,fz);add(new T.ConeGeometry(.12,.18,14),m,fx,F+1.16,fz)}else if(n%3===1){add(ball(.14),glass,fx,F+1.2,fz);add(ball(.09),m,fx,F+1.17,fz);add(cyl(.035,.035,.22,8),glass,fx,F+1.38,fz)}else{add(cyl(.05,.05,.4,10),glass,fx,F+1.27,fz);add(cyl(.035,.035,.24,10),m,fx,F+1.2,fz)}}}
+          if(n%3===0){add(new T.ConeGeometry(.17,.34,14),glass,fx,F+.73,fz);add(new T.ConeGeometry(.12,.18,14),m,fx,F+.66,fz)}else if(n%3===1){add(ball(.14),glass,fx,F+.7,fz);add(ball(.09),m,fx,F+.67,fz);add(cyl(.035,.035,.22,8),glass,fx,F+.88,fz)}else{add(cyl(.05,.05,.4,10),glass,fx,F+.77,fz);add(cyl(.035,.035,.24,10),m,fx,F+.7,fz)}}}
       add(box(.7,1.2,1.6),steel,2.85,F+.6,.5);add(box(.08,.8,1.2),night,2.5,F+1.65,.5);for(let n=0;n<4;n++)add(box(.04,.07,.3+(n%3)*.25),glowG,2.45,F+1.4+n*.17,.5);
       add(box(2.2,1.2,.06),night,0,F+2.1,-2.32);for(let n=0;n<6;n++)add(box(.4+(n*7%5)*.3,.035,.03),pale,-.3+(n%3)*.25,F+1.7+n*.16,-2.27)}
     const halo=glowSprite(col,19);halo.position.set(0,6,-5);w.add(halo);
@@ -1648,10 +1648,29 @@ function buildStage(n){
       c.s=spot(Math.sin(a)*r,Math.cos(a)*r,o,'grab the coin',()=>{c.s.off=true;o.visible=false;tone(988+have*90,.6,.12,'sine');have++;count5(have,7,'coins')},2.7);c.s.r=1.6}
     let t6=0;quests.tick=dt=>{t6+=dt;coins.forEach((c,k)=>{const s=c.s;if(s.off)return;c.a+=c.v/c.r*dt;s.x=Math.sin(c.a)*c.r;s.z=Math.cos(c.a)*c.r;s.y=2.75+Math.sin(t6*2.4+k*1.7)*.6;s.o.position.set(s.x,s.y,s.z);s.o.rotation.y+=dt*3})};
     quests.goal=()=>'Jump and grab the flying pirate gold ('+have+'/7)';quests.line=()=>'The gold will not sit still. Jump when it swoops low.'}
-  else if(n===7){const book=thing([box(.6,.07,.45),solidM(0x6a1218),0,0],[box(.54,.03,.4),solidM(0xd9cfb4),0,.05]);book.position.y=1.11;
-    const h=glowSprite(0xff5040,1.3);h.position.y=.25;h.material.opacity=.45;book.add(h);
-    const b=spot(0,-3,book,'read the lab notes',openNotes);b.r=2.2;
-    quests.goal=()=>quests.seen?'':'Read the lab notes';quests.line=()=>'This is a lab. Someone left a book on the table.'}
+  else if(n===7){const book=thing([box(.6,.07,.45),solidM(0x6a1218),0,0],[box(.54,.03,.4),solidM(0xd9cfb4),0,.05]);book.position.y=.93;
+    const h=glowSprite(0xff5040,1.1);h.position.y=.25;h.material.opacity=.45;book.add(h);
+    const b=spot(0,-2.75,book,'read the lab notes',openNotes);b.r=2.2;
+    const paper=solidM(0xd9cfb4,{emissiveIntensity:.18}),blue=solidM(0x2a5a9a,{emissiveIntensity:.35}),dark=solidM(0x1c1a1e,{emissiveIntensity:.05}),line=solidM(0xdfefff,{emissiveIntensity:.5});
+    const clues=[]; let have=0;
+    const clue=(x,z,at,label,text,parts)=>{const o=thing(...parts),g0=glowSprite(0xffe9a0,.9);g0.position.y=.25;g0.material.opacity=.5;g0.visible=false;o.add(g0);
+      const c=spot(x,z,o,label,()=>openNotes(text,()=>{c.off=true;g0.visible=false;have++;tone(600+have*90,1,.13,'sine');
+        if(have<clues.length)tell('Clue '+have+' of '+clues.length+'.',2);else{tone(58,3.5,.3,'sawtooth');giggle(.1);tell('You found everything.',3)}}));
+      o.position.set(...at);c.off=true;c.r=1.8;c.g0=g0;clues.push(c);return o};
+    clue(-3.5,-2.1,[-3.6,1.75,-3.72],'study the blueprint',['BLUEPRINT\n\nSUBJECT: THE CLOWN\nHeight: taller than the drop tower.\nHeart: one music box, wound by hand.\n\nNote in red: do not let it stop playing.'],
+      [[box(1.1,.85,.03),blue],[box(.7,.02,.04),line,0,.22],[new T.TorusGeometry(.19,.015,6,20),line,0,-.08,.02],[box(.02,.5,.04),line,-.36,-.05],[box(.25,.02,.04),line,.28,-.28]]);
+    clue(-3.6,1.6,[-4,.96,1.6],'play the tape',['TAPE, SIDE A\n\n"We stopped feeding it on Sunday. It is still growing."\n\n"It learned our names. It says them back wrong."'],
+      [[box(.3,.14,.44),dark],[cyl(.08,.08,.03),paper,0,.09,-.1],[cyl(.08,.08,.03),paper,0,.09,.1]]);
+    clue(3.5,-1.9,[3.55,.2,-2.15],'unfold the torn page',['(a torn page)\n\nHe does not like to be looked at.\nLook right at him and he hides.\n\nSo he waits until you look away.'],
+      [[new T.IcosahedronGeometry(.13,0),paper],[box(.34,.02,.26),paper,.22,-.05,.1]]);
+    clue(-3.1,2.8,[-3.3,.16,3.05],'pick up the photo',['(an old photograph)\n\nA child sits on a bench beside a huge, unpainted clown face.\n\nOn the back: "His first friend. He will not forget."'],
+      [[box(.42,.02,.32),paper],[box(.34,.025,.24),dark]]);
+    const cab=clue(3.4,2.7,[4.4,.65,3.25],'read the night log',['NIGHT LOG, LAST ENTRY\n\nThe door was open. The room is empty.\n\nHe went looking for the child from the bench.'],
+      [[box(.8,1.05,.7),dark,0,0],[box(.7,.04,.04),line,0,.2,-.37],[box(.7,.04,.04),line,0,-.2,-.37],[box(.4,.03,.3),paper,0,.55]]);
+    cab.children[cab.children.length-1].position.y=.8; // the glow sits above the cabinet
+    quests.search=()=>{b.off=true;h.visible=false;for(const c of clues){c.off=false;c.g0.visible=true}tell('Search the lab for more information.',4)};
+    quests.goal=()=>!quests.seen?'Read the lab notes':have<5?'Search the lab for more information ('+have+'/5)':'You know the truth now';
+    quests.line=()=>!quests.seen?'This is a lab. Someone left a book on the table.':have<5?'It was made in this room. There has to be more in here. Search everywhere.':'He has been looking for you since the bench. We are not done yet.'}
 }
 function nearSpot(){if(!quests||leaving)return null;const x=pos.x-isleX();let best=null,bd=9;
   for(const s of quests.spots){const d=Math.hypot(x-s.x,pos.z-s.z);if(!s.off&&d<(s.r||1.9)&&d<bd){bd=d;best=s}}
@@ -1799,11 +1818,11 @@ const NOTES=['LAB LOG, NIGHT 1\n\nThe fair needs a star. Something so big that e
   'LAB LOG, NIGHT 30\n\nHe is too big. He does not sleep. He only smiles when nobody is looking at him.\n\nTonight we locked the doors.\nHe was not behind them.',
   'LAB LOG, LAST NIGHT\n\nA child came to the fair today. He watched that child all evening from behind the trees.\n\nHe has not stopped watching.',
   'Under the last line, in fresh red paint:\n\nIT WAS YOU.\n\nTURN AROUND.'];
-let page=0,reveal=0;
-function showPage(){$('notetext').textContent=NOTES[page];$('notetext').className=page===3?'paint':'';$('turnpage').textContent=(touch?'':'E · ')+(page<3?'Turn the page':'Put it down')}
-function openNotes(){page=0;paused=true;for(const k in keys)keys[k]=false;drag=null;showPage();$('notes').hidden=false;$('use').hidden=true;noise(.4,2500,.12,'highpass')}
-function turnPage(){if($('notes').hidden)return;if(++page<NOTES.length){noise(.3,3000,.12,'highpass');showPage();return}
-  $('notes').hidden=true;paused=false;document.activeElement.blur();reveal=.001;tone(58,3.5,.35,'sawtooth');tone(61,3.5,.3,'sawtooth')}
+let page=0,reveal=0,doc=NOTES,afterDoc=null;
+function showPage(){$('notetext').textContent=doc[page];$('notetext').className=doc===NOTES&&page===3?'paint':'';$('turnpage').textContent=(touch?'':'E · ')+(page<doc.length-1?'Turn the page':'Put it down')}
+function openNotes(d,done){doc=Array.isArray(d)?d:NOTES;afterDoc=done||null;page=0;paused=true;for(const k in keys)keys[k]=false;drag=null;showPage();$('notes').hidden=false;$('use').hidden=true;noise(.4,2500,.12,'highpass')}
+function turnPage(){if($('notes').hidden)return;if(++page<doc.length){noise(.3,3000,.12,'highpass');showPage();return}
+  $('notes').hidden=true;paused=false;document.activeElement.blur();if(doc!==NOTES){if(afterDoc)afterDoc();return}reveal=.001;tone(58,3.5,.35,'sawtooth');tone(61,3.5,.3,'sawtooth')}
 $('turnpage').onclick=turnPage;
 addEventListener('keydown',e=>{if($('notes').hidden)return;e.stopImmediatePropagation();e.preventDefault();if(!e.repeat&&(e.key.toLowerCase()==='e'||e.key==='Enter'||e.key===' '))turnPage()},true);
 // you turn, and he is stooping to look in through the door
@@ -1818,7 +1837,7 @@ function revealStep(dt){
   if(was<1.6&&reveal>=1.6){giggle(.16);noise(2.2,300,.5,'lowpass',60)}
   if(was<3.4&&reveal>=3.4)giggle(.12);
   if(was<5&&reveal>=5)sweep(120,900,.45,.18);
-  if(reveal>=6.2){reveal=0;clown.visible=false;quests.seen=true;quests.line=()=>'It was made in this room. It has followed you since the bench. I saw it too.'}}
+  if(reveal>=6.2){reveal=0;clown.visible=false;quests.seen=true;quests.search()}}
 // saving: kept in this browser only
 const SAVE='hollow-save';
 function saveGame(){try{
