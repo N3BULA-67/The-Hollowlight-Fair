@@ -614,7 +614,8 @@ for(let x=-12;x<=12;x+=6)mesh(box(.35,.35,31),doorTrim,x,8,-1.5,room);
 mesh(box(11.8,8,.6),roomWall,-8.7,4,-13.2,room);mesh(box(11.8,8,.6),roomWall,8.7,4,-13.2,room);
 mesh(box(5.6,2.6,.6),roomWall,0,6.7,-13.2,room);
 const crateMat=surface('hardwood2',1,1,{color:0x9a7450});
-for(const [x,z,n] of[[-12.8,9,3],[-12.8,6.6,1],[12.8,-9,2],[12.8,-6.6,1],[-12.8,-8,2],[12.8,9.5,2],[8,12,1],[-7,12,2]])
+const crates=[[-12.8,9,3],[-12.8,6.6,1],[12.8,-9,2],[12.8,-6.6,1],[-12.8,-8,2],[12.8,9.5,2],[8,12,1],[-7,12,2]];
+for(const [x,z,n] of crates)
   for(let i=0;i<n;i++){const c=mesh(box(1.6,1.4,1.6),crateMat,x,.7+i*1.42,z,room);c.rotation.y=(i*.35+x)%.4}
 for(const z of[-3,3])for(const x of[-13.9,13.9]){for(const y of[1.4,2.8])mesh(box(.8,.1,3),doorTrim,x,y,z,room);
   for(let i=0;i<4;i++)mesh(ball(.25),mat([0xc94f5d,0x4f8fc9,0xd9b44a,0x6aa574][i]),x,1.7+(i%2)*1.4,z-1+i*.65,room)}
@@ -625,7 +626,7 @@ cable([ROOM-14.3,7,6],[ROOM,4.2,6]);
 // the bricked-up exit
 const wallMat=new T.MeshStandardMaterial({map:photo('brick_bump',2,2),bumpMap:photo('brick_bump',2,2),bumpScale:.05,color:0xe0b45a,emissive:0x3a2a0c,roughness:.9,envMapIntensity:.15});
 const wall=mesh(box(5.6,5.4,.66),wallMat,ROOM,2.7,-13.2);
-function item(x,z){const g=new T.Group();g.position.set(ROOM+x,1,z);g.visible=false;scene.add(g);return g}
+function item(x,z){const g=new T.Group();g.position.set(ROOM+x,.1,z);g.visible=false;scene.add(g);return g}
 const tnt=item(-11,-2),lighter=item(11,6);
 const stick=mat(0xc0262c,0xff2222,.35);
 for(const [x,y] of[[-.18,0],[0,0],[.18,0],[-.09,.16],[.09,.16]])mesh(cyl(.085,.085,.62,12),stick,x,y,0,tnt).rotation.x=Math.PI/2;
@@ -640,7 +641,7 @@ lighter.position.y=0;lighter.scale.setScalar(1.5);lighter.rotation.y=-.5;
   mesh(box(.14,.13,.08),steel,-.01,.335,0,lighter);for(let i=0;i<2;i++)for(let j=0;j<3;j++)mesh(ball(.013),black,-.055+j*.035+i*.012,.31+i*.05,.041,lighter);
   mesh(cyl(.035,.035,.085,14),black,.075,.37,0,lighter).rotation.x=Math.PI/2;
   const flame=mesh(ball(.04),glow(0xffaa33,2),-.015,.46,0,lighter);flame.scale.set(1,2.1,1);mesh(ball(.018),glow(0x6fa8ff,2),-.015,.41,0,lighter)}
-const spark=mesh(ball(.09),glow(0xffdd66,2),ROOM,.9,-12.6);spark.visible=false;
+const spark=mesh(ball(.09),glow(0xffdd66,2),ROOM,.65,-12.6);spark.visible=false;
 const flash=new T.PointLight(0xffaa55,0,45);flash.position.set(ROOM,3,-11);scene.add(flash);
 const rubble=[];for(let i=0;i<70;i++){const o=mesh(box(.55,.3,.35),wallMat,ROOM,0,-13.2);o.visible=false;rubble.push({o,v:new T.Vector3()})}
 
@@ -889,6 +890,8 @@ const solids=[(x,z)=>Math.abs(x)<1.5&&z>16.35&&z<17.7,(x,z)=>Math.abs(x+11)<.75&
 // if an old save left you inside one, you can still walk out of it
 const bumps=(x,z)=>solids.some(f=>f(x,z)&&!f(pos.x,pos.z));
 const walkable=(x,z)=>{if(!chute&&!ruin&&!inTent&&!dim&&bumps(x,z))return false;if(chute)return Math.abs(x-CH)<(z>EDGE+1?2.7:3.2)&&z<3&&z>-186&&!(across&&z>LEDGE+.1);if(ruin)return Math.hypot(x-RUIN,z)<13&&Math.hypot(x-RUIN,z+5)>1.5&&(!inHeap(x,z)||inHeap(pos.x,pos.z));if(inTent){if(!zipped)return Math.hypot(x-MOON,z)<16&&Math.hypot(x-MOON+9,z+3)>.5;
+  const inCrate=(px,pz)=>crates.some(([cx,cz])=>Math.abs(px-ROOM-cx)<1.1&&Math.abs(pz-cz)<1.1);
+  if(inCrate(x,z)&&!inCrate(pos.x,pos.z))return false;
   return Math.abs(x-ROOM)<13&&z<12.2&&((z>-12.4)||(blown&&Math.abs(x-ROOM)<2.5))}if(dim)return Math.hypot(x-DIM,z)<13;const d=Math.hypot(x,z);
   return(d>=7&&d<=22&&Math.hypot(x-17.5,z+3)>1.8)||(open&&((Math.abs(x)<2.3&&z<-19&&z>-41)||Math.hypot(x,z+46)<10))};
 const count=a=>a.filter(c=>c.got).length;
@@ -1090,7 +1093,7 @@ function use(){
   if(nearLadder()){startClimb();return}
   if(mode==='perch'){if(zipCable.visible)startZip();else rig(true);return}
   if(nearDog()){startChallenge();return}
-  if(wallReady()){fuse=4;tnt.position.set(ROOM,.25,-12.6);tnt.visible=true;spark.visible=true;objective();tell('The fuse is lit. Stand back!',4);return}
+  if(wallReady()){fuse=4;tnt.position.set(ROOM,.1,-12.6);tnt.visible=true;spark.visible=true;objective();tell('The fuse is lit. Stand back!',4);return}
   const m=nearMirror();
   if(m){if(solved())return;m.at=(m.at+1)%8;m.turn++;tone(440+m.at*40,.4,.1,'sine');
     if(m.at===m.goalStep)tell('The mirror clicks into place.',3);
@@ -1211,7 +1214,7 @@ function step(dt){
         if(!hasTnt)tnt.visible=true;
         if(!hasLighter)lighter.visible=true;
       }
-      if(fuse){fuse=Math.max(0,fuse-dt);spark.position.y=.4+fuse*.14;spark.scale.setScalar(.6+Math.random());if(Math.random()<.4)tone(1500+Math.random()*900,.05,.03,'square');if(!fuse)explode()}
+      if(fuse){fuse=Math.max(0,fuse-dt);spark.position.y=.25+fuse*.1;spark.scale.setScalar(.6+Math.random());if(Math.random()<.4)tone(1500+Math.random()*900,.05,.03,'square');if(!fuse)explode()}
       if(inTent&&zipped&&blown&&pos.z<-14)enterRuin();
       if(!chute)follow(dt);
       if(cool<=0&&!dim&&!inTent&&solved()&&Math.hypot(pos.x,pos.z+52.5)<2)travel(true);
